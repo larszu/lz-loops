@@ -185,3 +185,11 @@ dialog::backdrop { background: rgb(0 0 0 / .5); }
   .regler { grid-template-columns: 80px 1fr 40px; }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+
+/* Kamera und Quelle */
+.quelle { margin-bottom: 12px; }
+.schalter { display: flex; align-items: center; gap: 10px; font-weight: 600; min-height: 44px; cursor: pointer; }
+.schalter input { width: 20px; height: 20px; accent-color: var(--accent); }
+#cam-regler details { border-top: 1px solid var(--line); padding: 6px 0; }
+#cam-regler summary { cursor: pointer; font-size: .875rem; font-weight: 600; min-height: 36px; display: flex; align-items: center; }
+#cam-teil[aria-disabled="true"] { opacity: .45; }

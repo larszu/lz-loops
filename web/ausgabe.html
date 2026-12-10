@@ -35,7 +35,11 @@
     const [w, h] = size();
     const key = textKey(state, w, h);
     if (key !== r.textKey) r.setText(drawText(tc, state.text, w, h, state.colors), key);
-    r.draw(state, (Date.now() / 1000 / state.duration) % 1, w, h);
+    // Eigenes Bild/Video liegt nur im Studiofenster; das Ausgabefenster liest es dort mit
+    const m = window.opener && !window.opener.closed ? window.opener.lzLoopsMedia?.() : null;
+    if (m !== r.media) r.setMedia(m || null);
+    const ph = (Date.now() / 1000 / state.duration) % 1;
+    r.draw(state, ph, w, h, Math.floor(ph * Math.max(2, Math.round(state.duration * state.fps))));
     requestAnimationFrame(frame);
   }
   requestAnimationFrame(frame);
