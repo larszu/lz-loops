@@ -98,6 +98,8 @@ uniform int u_finish;
 uniform float u_famount;
 uniform sampler2D u_text;
 uniform float u_hastext;
+uniform sampler2D u_media;
+uniform vec2 u_mediaRes;
 
 vec3 shade(vec2 fc){ return look((fc-0.5*u_res)/u_res.y, fc/u_res); }
 
@@ -155,6 +157,15 @@ void main(){
   o=vec4(clamp(c,0.0,1.0),1.0);
 }
 `;
+
+// Eigenes Bild oder Video als Quelle (füllend eingepasst); Finishes und Bildregler wirken weiter.
+export const MEDIA_BODY = /* glsl */ `
+vec3 look(vec2 p, vec2 uv){
+  float a=u_res.x/u_res.y, m=u_mediaRes.x/max(u_mediaRes.y,1.0);
+  vec2 s=a>m?vec2(1.0,m/a):vec2(a/m,1.0);
+  vec2 c=(uv-0.5)*s+0.5;
+  return texture(u_media, vec2(c.x,1.0-c.y)).rgb;
+}`;
 
 export const LOOKS = [
   {

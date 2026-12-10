@@ -1,5 +1,6 @@
 import { LOOKS, PALETTES, PARAMS, FINISHES, TEXTSTYLES } from './looks.js';
 import { Renderer } from './renderer.js';
+import { CAM_PARAMS, CAM_GROUPS, CAM_PRESETS, CAM_FORMATS, applyCamPreset, camDefaults } from './displaycam.js';
 import { SCREENS, defaultState, lookDefaults, sanitize, encodeCode, decodeCode, frameCount, drawText, textKey } from './state.js';
 
 const $ = (s) => document.querySelector(s);
@@ -77,7 +78,7 @@ function frame() {
     if (key !== renderer.textKey) renderer.setText(drawText(textCanvas, state.text, w, h, state.colors), key);
     const ph = currentPhase();
     try {
-      renderer.draw(state, ph, w, h);
+      renderer.draw(state, ph, w, h, Math.floor(ph * frameCount(state)));
     } catch (e) {
       toast(e.message);
       console.error(e);
@@ -140,7 +141,7 @@ function renderThumbs() {
     const d = lookDefaults(look.id);
     const params = { ...state.params };
     for (const p of PARAMS) if (p.look) params[p.key] = d[p.key];
-    const s = { ...state, look: look.id, params };
+    const s = { ...state, look: look.id, params, source: 'look', cam: { ...state.cam, on: false } };
     try {
       thumbRenderer.draw(s, 0.15, 240, 135);
       const c = document.querySelector(`.karte[data-look="${look.id}"] canvas`);
@@ -238,15 +239,99 @@ for (const pal of PALETTES) {
   $('#paletten').append(b);
 }
 
+// ---------- Eigenes Bild oder Video ----------
+let media = null; // HTMLImageElement oder HTMLVideoElement, nur auf diesem Rechner
+window.lzLoopsMedia = () => media;
+function setMedia(el, name) {
+  if (media?.src) URL.revokeObjectURL(media.src);
+  media = el;
+  renderer?.setMedia(el);
+  const info = $('#datei-info');
+  info.hidden = !el;
+  if (el) info.textContent = el instanceof HTMLVideoElement
+    ? `${name}: Video, ${fmt.format(el.duration || 0)} s. Es läuft im Loop-Takt; Loop-Länge = Videolänge macht es nahtlos.`
+    : `${name}: Bild`;
+}
+$('#quelle-look').onclick = () => { state.source = 'look'; changed(); };
+$('#quelle-datei').onclick = () => (media ? (state.source = 'media', changed()) : $('#datei').click());
+$('#datei').onchange = async (e) => {
+  const f = e.target.files[0];
+  if (!f) return;
+  const url = URL.createObjectURL(f);
+  try {
+    let el;
+    if (f.type.startsWith('video/')) {
+      el = document.createElement('video');
+      el.muted = true; el.loop = true; el.playsInline = true; el.src = url;
+      await new Promise((ok, bad) => { el.onloadeddata = ok; el.onerror = () => bad(new Error('Dieses Video kann der Browser nicht abspielen.')); });
+      el.play().catch(() => {});
+    } else {
+      el = new Image();
+      el.src = url;
+      await el.decode();
+    }
+    setMedia(el, f.name);
+    state.source = 'media';
+    changed();
+  } catch (err) { URL.revokeObjectURL(url); toast(err.message); }
+  e.target.value = '';
+};
+$('#datei-info').ondblclick = () => $('#datei').click();
+
+/** Video auf die Stelle des Loops setzen, die zu phase gehört (für das Rendern Bild für Bild). */
+async function seekMedia(el, phase, duration) {
+  if (!(el instanceof HTMLVideoElement) || !el.duration) return;
+  const t = (phase * duration) % el.duration;
+  if (Math.abs(el.currentTime - t) < 1e-3) return;
+  await new Promise((ok) => { el.onseeked = ok; el.currentTime = t; });
+}
+
+// ---------- Kamera (Display Cam) ----------
+for (const f of CAM_FORMATS) $('#cam-format').add(new Option(f.name, f.id));
+$('#cam-format').onchange = (e) => { state.cam.format = Number(e.target.value); changed(); };
+$('#cam-an').onchange = (e) => { state.cam.on = e.target.checked; changed(); };
+$('#cam-raum').oninput = (e) => { state.cam.roomColor = e.target.value; changed(); };
+$('#cam-reset').onclick = () => { state.cam = { ...camDefaults(), on: state.cam.on }; changed(); };
+chips($('#cam-presets'), CAM_PRESETS, (p) => state.cam.preset === p.id, (p) => { state.cam = applyCamPreset(state.cam, p.id); });
+for (const g of CAM_GROUPS) {
+  const d = document.createElement('details');
+  if (g === 'Bildausschnitt' || g === 'Handkamera') d.open = true;
+  d.innerHTML = `<summary>${g}</summary>`;
+  for (const p of CAM_PARAMS.filter((x) => x.group === g)) {
+    const label = document.createElement('label');
+    label.className = 'regler';
+    if (p.hint) label.title = p.hint;
+    label.innerHTML = `<span>${p.label}</span><input type="range" min="${p.min}" max="${p.max}" step="${p.step}"><output></output>`;
+    const input = label.querySelector('input');
+    input.dataset.cam = p.key;
+    input.oninput = () => { state.cam[p.key] = Number(input.value); changed(); };
+    d.append(label);
+  }
+  $('#cam-regler').append(d);
+}
+
 function syncUi() {
   document.querySelectorAll('.karte').forEach((k) => k.setAttribute('aria-pressed', String(k.dataset.look === state.look)));
-  document.querySelectorAll('.chip').forEach((c) => c.setAttribute('aria-pressed', String(c._on())));
+  document.querySelectorAll('.chip').forEach((c) => c._on && c.setAttribute('aria-pressed', String(c._on())));
   document.querySelectorAll('[data-param]').forEach((inp) => {
     const p = PARAMS.find((x) => x.key === inp.dataset.param);
     inp.value = state.params[p.key];
     inp.nextElementSibling.textContent = p.step >= 1 ? state.params[p.key] : Math.round(state.params[p.key] * 100) / 100;
   });
   syncers.forEach((s) => s());
+  document.querySelectorAll('[data-cam]').forEach((inp) => {
+    const p = CAM_PARAMS.find((x) => x.key === inp.dataset.cam);
+    inp.value = state.cam[p.key];
+    inp.nextElementSibling.textContent = p.step >= 1 ? state.cam[p.key] : Math.round(state.cam[p.key] * 100) / 100;
+  });
+  $('#cam-an').checked = state.cam.on;
+  $('#cam-teil').setAttribute('aria-disabled', String(!state.cam.on));
+  $('#cam-format').value = String(state.cam.format);
+  $('#cam-raum').value = state.cam.roomColor;
+  if (state.source === 'media' && !media) state.source = 'look';
+  $('#quelle-look').setAttribute('aria-pressed', String(state.source !== 'media'));
+  $('#quelle-datei').setAttribute('aria-pressed', String(state.source === 'media'));
+  document.querySelectorAll('.karte').forEach((k) => { k.disabled = state.source === 'media'; });
   if (document.activeElement !== $('#name')) $('#name').value = state.name;
   if (document.activeElement !== $('#text-inhalt')) $('#text-inhalt').value = state.text.content;
   $('#text-farbe').value = state.text.color;
@@ -337,7 +422,7 @@ async function refreshServer() {
   const hint = $('#server-hinweis');
   if (!server) {
     hint.hidden = false;
-    hint.textContent = 'Videos schreibt der lokale LZ-Loops-Server (python3 server.py). Ohne ihn lädt der Browser nur Standbilder herunter.';
+    hint.textContent = 'Videos schreibt die LZ-Loops-App (oder npm run serve). Ohne sie lädt der Browser nur Standbilder herunter.';
   } else if (!server.ffmpeg) {
     hint.hidden = false;
     hint.textContent = 'ffmpeg wurde nicht gefunden. Installiere es (Mac: brew install ffmpeg) und starte den Server neu.';
@@ -405,6 +490,8 @@ $('#rendern').onclick = async () => {
   let r;
   try {
     r = new Renderer(off);
+    r.setMedia(media);
+    if (media instanceof HTMLVideoElement) media.pause();
     for (let vi = 0; vi < list.length && !cancel; vi++) {
       const st = list[vi];
       const w = st.width, h = st.height, n = frameCount(st);
@@ -417,7 +504,8 @@ $('#rendern').onclick = async () => {
       try {
         for (let i = 0; i < n; i++) {
           if (cancel) throw new Error('abgebrochen');
-          r.draw(st, i / n, w, h);
+          if (st.source === 'media') await seekMedia(media, i / n, st.duration);
+          r.draw(st, i / n, w, h, i);
           const buf = bufs[i % 2];
           gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, buf);
           if (pending) await pending;
@@ -443,6 +531,7 @@ $('#rendern').onclick = async () => {
     else toast('Rendern abgebrochen');
   } finally {
     r?.gl.getExtension('WEBGL_lose_context')?.loseContext();
+    if (media instanceof HTMLVideoElement) media.play().catch(() => {});
     busy = false;
     $('#fortschritt').hidden = true;
     updateExportInfo();
@@ -462,7 +551,9 @@ $('#standbild').onclick = async () => {
   const off = document.createElement('canvas');
   const r = new Renderer(off, { preserve: true });
   r.setText(drawText(document.createElement('canvas'), st.text, st.width, st.height, st.colors), 'x');
-  r.draw(st, playing ? currentPhase() : pausedPhase, st.width, st.height);
+  r.setMedia(media);
+  const ph = playing ? currentPhase() : pausedPhase;
+  r.draw(st, ph, st.width, st.height, Math.floor(ph * frameCount(st)));
   const blob = await new Promise((res) => off.toBlob(res, 'image/png'));
   r.gl.getExtension('WEBGL_lose_context')?.loseContext();
   if (server) {

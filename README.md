@@ -9,13 +9,14 @@
 1. **Installieren**: Unter [Releases](https://github.com/larszu/lz-loops/releases/latest) liegen `LZ Loops-<version>-arm64.dmg` (Mac mit Apple-Chip), `LZ Loops Setup <version>.exe` (Windows) und ein AppImage (Linux). ffmpeg ist mitgeliefert.
    Die Mac-App ist nicht notariell beglaubigt: beim ersten Start mit Rechtsklick › Öffnen bestätigen.
    Ohne Installation: `npm install && npm run serve` startet das Studio im Browser unter http://127.0.0.1:4197 (dann wird das ffmpeg aus dem PATH verwendet).
-2. **Look**: 13 eigene Looks, darunter Strom, Schleier, Lichter, Strahlen, Wellen, Nebel, Glas, Verlauf, Bodenschein, Kantenlicht, Lichtbalken, Spektral und Raum. Die Vorschaubilder zeigen deine aktuellen Farben.
+2. **Look**: 13 eigene Looks, darunter Strom, Schleier, Lichter, Strahlen, Wellen, Nebel, Glas, Verlauf, Bodenschein, Kantenlicht, Lichtbalken, Spektral und Raum. Die Vorschaubilder zeigen deine aktuellen Farben. Statt eines Looks geht auch ein **eigenes Bild oder Video** (zum Beispiel eine Bildschirmaufnahme); Finish, Bildregler, Text und Kamera wirken darauf genauso. Ein Video läuft im Loop-Takt, nahtlos wird es, wenn die Loop-Länge der Videolänge entspricht. Das Bild bleibt auf diesem Rechner und steckt nicht im Loop-Code.
 3. **Finish**: Nachbearbeitung über jedem Look (Klar, Glühen, Film, Prisma, Raster, LED, Zeilen, Stufen, Duoton) mit Stärke, dazu Helligkeit, Kontrast, Sättigung, Vignette und Korn.
 4. **Farbe**: 2 bis 5 eigene Farben oder eine der Paletten.
 5. **Bewegung**: Größe, Bewegung, Details, Verwirbelung, Weichheit, Loop-Länge (4–60 s) und Variante (würfeln).
 6. **Text**: optionaler Titel mit sechs Behandlungen (Klar, Schein, Kontur, Gesperrt, Schatten, Band), Größe, Höhe, Stärke, Farbe.
-7. **Bildschirm**: Full HD, 4K, hochkant, 21:9, 32:9 oder eine eigene Größe bis 8192 px. Die Größe einer LED-Wand ergibt sich aus Modulen × Pixeln je Modul. Bildrate 23,976–60.
-8. **Ausgeben**: Video rendern (einzeln oder als Paket mit 3, 5 oder 10 Varianten) oder ein PNG-Standbild speichern. Die Dateien landen in `~/Movies/LZ Loops/` (Windows: `Videos\LZ Loops`) und werden nie überschrieben (`_001`, `_002`, …).
+7. **Kamera**: „Bildschirm abgefilmt“ aus [LZ Display Cam](https://github.com/larszu/lz-display-cam): der Loop sieht aus, als hätte jemand einen Monitor mit dem Handy gefilmt. Dasselbe Bildmodell wie das DCTL: Moiré aus Subpixelraster und Sensor (Panel- und Sensorauflösung einstellbar), Schwarzwert, Blickwinkel, Spiegelung eines Fensters, Refresh-Streifen, Handwackeln mit Rolling Shutter, Fokuspumpen, Verzeichnung, Farbsaum, Bloom, Vignette, Belichtung, Farbtemperatur, Sättigung, Sensorrauschen, Rahmen und Raumlicht. Looks: Handy dezent, Handy deutlich, Stativ sauber, Gerade von vorn, Makro auf die Pixel. Format des gefilmten Bildschirms wählbar (wie Ausgabe, 16:9, 16:10, 3:2, 4:3, 9:16). Der Titel liegt scharf über der Aufnahme.
+8. **Bildschirm**: Full HD, 4K, hochkant, 21:9, 32:9 oder eine eigene Größe bis 8192 px. Die Größe einer LED-Wand ergibt sich aus Modulen × Pixeln je Modul. Bildrate 23,976–60.
+9. **Ausgeben**: Video rendern (einzeln oder als Paket mit 3, 5 oder 10 Varianten) oder ein PNG-Standbild speichern. Die Dateien landen in `~/Movies/LZ Loops/` (Windows: `Videos\LZ Loops`) und werden nie überschrieben (`_001`, `_002`, …).
 
 **Ausgabe öffnen** zeigt den Loop live in einem eigenen Fenster für einen zweiten Bildschirm (Doppelklick = Vollbild). Studio und Ausgabe laufen auf derselben Uhr.
 
@@ -24,6 +25,8 @@
 ## Nahtlos, Bild für Bild
 
 Die Zeit steckt in jedem Look nur als Kreisbewegung `cos/sin(2π · Phase · k)` mit ganzzahligem `k`. Ein Loop aus N Bildern rendert die Phasen 0, 1/N, …, (N−1)/N, deshalb wäre Bild N+1 wieder Bild 1. `tests/browser.mjs` prüft das für jeden Look mit jedem Finish (Phase 0 gegen Phase 1, einschließlich Korn).
+
+Die Kamera hat eigene Zeitverläufe (Wackeln, Streifen, Fokuspumpen, Flackern). Jede ihrer Frequenzen wird auf ganze Umläufe je Loop gerundet, das Rauschen hängt an der Bildnummer im Loop. Damit schließt auch der abgefilmte Loop nahtlos; der Browsertest prüft jeden Kamera-Look bei 7 und 12 s.
 
 ## Formate
 
@@ -39,7 +42,7 @@ Geschrieben wird über **ffmpeg**: in der App über das mitgelieferte GPLv3-ffmp
 
 ## Aufbau
 
-- `web/` – Studio (HTML, CSS, JavaScript-Module, WebGL2). `looks.js` enthält Looks, Finishes, Paletten und Regler, `renderer.js` den Renderer, `state.js` Zustand, Loop-Code und Titel.
+- `web/` – Studio (HTML, CSS, JavaScript-Module, WebGL2). `looks.js` enthält Looks, Finishes, Paletten und Regler, `renderer.js` den Renderer (mit Kamera in zwei Durchgängen: Inhalt in einen Zwischenpuffer im Format des Bildschirms, dann die Kamera), `displaycam.js` das Kameramodell als GLSL, `state.js` Zustand, Loop-Code und Titel.
 - `electron/server.cjs` – Node ohne Abhängigkeiten. Der Browser rendert jedes Bild, der Server reicht die RGBA-Pixel an einen ffmpeg-Prozess je Format weiter. Für sich allein: Port 4197 (`LZ_LOOPS_PORT`), Ausgabeordner `LZ_LOOPS_OUT`, ffmpeg `LZ_LOOPS_FFMPEG`.
 - `electron/main.cjs` – Desktop-App: startet den Server auf einem freien Port und öffnet das Studio im Fenster.
 - `scripts/ffmpeg-fetch.mjs`, `scripts/notices.mjs` – holen das ffmpeg (SHA-256 geprüft, kein `--enable-nonfree`) und sammeln die Lizenztexte; `electron-builder.cjs` bricht ohne sie ab.

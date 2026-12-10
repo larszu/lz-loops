@@ -1,5 +1,6 @@
 // Zustand eines Designs, Loop-Code (zum Weitergeben) und Titel-Ebene.
 import { LOOKS, PALETTES, PARAMS } from './looks.js';
+import { camDefaults, sanitizeCam } from './displaycam.js';
 
 export const SCREENS = [
   { id: 'hd', name: 'Full HD', w: 1920, h: 1080 },
@@ -32,6 +33,8 @@ export function defaultState() {
     width: 1920,
     height: 1080,
     text: { content: '', style: 'klar', size: 0.09, y: 0.5, color: '#ffffff', weight: 700 },
+    source: 'look',
+    cam: camDefaults(),
   };
 }
 
@@ -76,6 +79,9 @@ export function sanitize(raw) {
   s.finish = clampInt(s.finish, 0, 8, 0);
   s.finishAmount = Math.min(1, Math.max(0, Number(s.finishAmount) || 0));
   s.seed = clampInt(s.seed, 0, 999, d.seed);
+  // Eigenes Bild/Video steckt nicht im Code (nur auf diesem Rechner), daher fällt die Quelle beim Weitergeben auf den Look zurück
+  s.source = s.source === 'media' ? 'media' : 'look';
+  s.cam = sanitizeCam(raw.cam);
   return s;
 }
 

@@ -1,12 +1,12 @@
 // Browserprüfung: alle Looks × Finishes übersetzen, Naht prüfen (Phase 0 = Phase 1),
 // Studio bedienen und einen kurzen Export über den Server schreiben.
 import { chromium } from 'playwright';
-import { spawn } from 'node:child_process';
+import { spawn, execFileSync } from 'node:child_process';
 import { mkdtempSync, readdirSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-const PORT = 4297;
+const PORT = Number(process.env.LZ_TEST_PORT) || 4297;
 const out = mkdtempSync(join(tmpdir(), 'lz-loops-'));
 const srv = spawn(process.execPath, ['electron/server.cjs', '--no-browser'], { env: { ...process.env, LZ_LOOPS_PORT: String(PORT), LZ_LOOPS_OUT: out }, stdio: 'inherit' });
 const fail = (m) => { console.error('FEHLER:', m); process.exitCode = 1; };
@@ -54,15 +54,60 @@ try {
         } catch (e) { problems.push(e.message); }
       }
     }
-    return { problems, looks: LOOKS.length, finishes: FINISHES.length };
+    // Kamera (Display Cam): jeder Look der Kamera schließt nahtlos und verändert das Bild sichtbar
+    const { CAM_PRESETS, applyCamPreset, camDefaults } = await import('./displaycam.js');
+    let cams = 0;
+    for (const dur of [7, 12]) {
+      for (const p of CAM_PRESETS) {
+        const base = { ...defaultState(), duration: dur };
+        const s = { ...base, cam: { ...applyCamPreset(camDefaults(), p.id), on: true } };
+        try {
+          r.draw(base, 0.3, 64, 36); const off = read();
+          r.draw(s, 0, 64, 36, 0); const a = read();
+          r.draw(s, 1, 64, 36, 0); const b = read(); // Bild N = Bild 0
+          r.draw(s, 0.5, 64, 36, 15); const m = read();
+          let maxd = 0, moved = 0, diff = 0;
+          for (let i = 0; i < a.length; i += 4) for (let k = 0; k < 3; k++) {
+            maxd = Math.max(maxd, Math.abs(a[i + k] - b[i + k])); moved += Math.abs(a[i + k] - m[i + k]); diff += Math.abs(a[i + k] - off[i + k]);
+          }
+          if (maxd > 2) problems.push(`Kamera ${p.id} (${dur} s): Naht ${maxd}`);
+          if (moved / a.length < 0.3) problems.push(`Kamera ${p.id}: bewegt sich kaum`);
+          if (diff / a.length < 2) problems.push(`Kamera ${p.id}: verändert das Bild nicht`);
+          cams++;
+        } catch (e) { problems.push(e.message); }
+      }
+    }
+    return { problems, looks: LOOKS.length, finishes: FINISHES.length, cams };
   });
-  console.log(`${result.looks} Looks × ${result.finishes} Finishes geprüft`);
+  console.log(`${result.looks} Looks × ${result.finishes} Finishes, ${result.cams} Kamera-Varianten geprüft`);
   result.problems.forEach(fail);
 
   // Studio bedienen: Look wählen, Text, Ausgeben mit kleinem H.264
   await page.click('.karte[data-look="lichter"]');
   await page.click('[data-step="text"]');
   await page.fill('#text-inhalt', 'Großer Gott');
+  // Eigenes Bild als Quelle (rot) – kommt in der Vorschau an
+  const png = join(out, 'quelle.png');
+  execFileSync('ffmpeg', ['-loglevel', 'error', '-f', 'lavfi', '-i', 'color=c=red:s=64x36', '-frames:v', '1', png]);
+  await page.setInputFiles('#datei', png);
+  await page.waitForFunction(() => document.querySelector('#quelle-datei').getAttribute('aria-pressed') === 'true');
+  const red = await page.evaluate(async () => {
+    const { Renderer } = await import('./renderer.js');
+    const st = JSON.parse(localStorage.getItem('lz-loops-state') || 'null');
+    const c = document.createElement('canvas'); const r = new Renderer(c, { preserve: true });
+    r.setMedia(window.lzLoopsMedia());
+    const { sanitize } = await import('./state.js');
+    const s = sanitize({ ...st, source: 'media', params: { ...st.params, vignette: 0, grain: 0 } });
+    s.text.content = '';
+    r.draw(s, 0.2, 32, 18); const b = new Uint8Array(4); r.gl.readPixels(16, 9, 1, 1, r.gl.RGBA, r.gl.UNSIGNED_BYTE, b);
+    return [...b];
+  });
+  if (!(red[0] > 150 && red[1] < 90 && red[2] < 90)) fail('eigenes Bild kommt nicht an: ' + red);
+  await page.click('[data-step="look"]');
+  await page.click('#quelle-look');
+  await page.click('[data-step="kamera"]');
+  await page.check('#cam-an');
+  await page.click('#cam-presets .chip:nth-child(2)');
   await page.click('[data-step="bildschirm"]');
   await page.fill('#breite', '320'); await page.fill('#hoehe', '180');
   await page.dispatchEvent('#hoehe', 'change');
@@ -76,7 +121,7 @@ try {
   await page.waitForFunction(() => document.querySelectorAll('#ergebnisse li').length > 0 || (!document.querySelector('#toast').hidden && !/fertig/.test(document.querySelector('#toast').textContent)), null, { timeout: 300000 })
     .catch(async (e) => { throw new Error(`${e.message} – Stand: ${await page.textContent('#fortschritt-text')}`); });
   if (!(await page.$$('#ergebnisse li')).length) throw new Error('Export: ' + await page.textContent('#toast'));
-  const files = readdirSync(out);
+  const files = readdirSync(out).filter((f) => f !== 'quelle.png');
   console.log('Export:', files.map((f) => `${f} (${statSync(join(out, f)).size} B)`).join(', '));
   if (!files.some((f) => f.endsWith('.mp4'))) fail('kein MP4 geschrieben');
   await page.screenshot({ path: join(out, 'studio.png') });
