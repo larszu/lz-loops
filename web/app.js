@@ -71,7 +71,7 @@ function currentPhase() {
 }
 
 function frame() {
-  if (renderer) {
+  if (renderer && !busy) { // während des Renderns gehört die Grafikkarte dem Export
     const [w, h] = previewSize();
     const key = textKey(state, w, h);
     if (key !== renderer.textKey) renderer.setText(drawText(textCanvas, state.text, w, h, state.colors), key);
