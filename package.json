@@ -1,12 +1,29 @@
 {
   "name": "lz-loops",
+  "productName": "LZ Loops",
+  "version": "0.1.0",
   "private": true,
+  "description": "Nahtlose, abstrakte Motion-Loops gestalten und in Bildschirmgröße rendern",
+  "author": "Lars Zumpe",
+  "license": "SEE LICENSE IN LICENSE",
   "type": "module",
+  "main": "electron/main.cjs",
   "scripts": {
-    "start": "python3 server.py",
-    "test": "python3 -m unittest discover -s tests && node tests/browser.mjs"
+    "start": "electron .",
+    "serve": "node electron/server.cjs",
+    "test": "node --test tests/server.test.mjs && node tests/browser.mjs",
+    "ffmpeg:fetch": "node scripts/ffmpeg-fetch.mjs",
+    "notices": "node scripts/notices.mjs",
+    "dist:mac": "node scripts/ffmpeg-fetch.mjs darwin-arm64 && node scripts/notices.mjs && electron-builder --config electron-builder.cjs --mac",
+    "dist:win": "node scripts/ffmpeg-fetch.mjs win32-x64 && node scripts/notices.mjs && electron-builder --config electron-builder.cjs --win",
+    "dist:linux": "node scripts/ffmpeg-fetch.mjs linux-x64 && node scripts/notices.mjs && electron-builder --config electron-builder.cjs --linux"
   },
   "devDependencies": {
+    "electron": "^45.0.0",
+    "electron-builder": "^26.15.3",
     "playwright": "1.63.0"
+  },
+  "allowScripts": {
+    "electron-winstaller@5.4.0": true
   }
 }

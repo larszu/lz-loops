@@ -1,0 +1,62 @@
+// Sammelt die Lizenztexte von allem, was die App mitliefert, in vendor/legal/
+// (electron-builder legt den Ordner als <resources>/legal ins Paket):
+//   LICENSE.txt                 eigene Lizenz
+//   THIRD-PARTY-NOTICES.txt     Simplex-Rauschen (MIT), Public Sans (OFL)
+//   LICENSE.electron.txt, LICENSES.chromium.html  aus node_modules/electron/dist
+//   ffmpeg/                     GPL- und weitere Texte des mitgelieferten ffmpeg + Quelltextangebot
+import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+const OUT = join(ROOT, 'vendor', 'legal');
+
+const NOISE = `webgl-noise (4D simplex noise in web/looks.js)
+https://github.com/stegu/webgl-noise
+
+Copyright (C) 2011 Ashima Arts. Copyright (C) 2011-2022 Stefan Gustavson.
+
+MIT License
+
+Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.`;
+
+export function build() {
+  rmSync(OUT, { recursive: true, force: true });
+  mkdirSync(OUT, { recursive: true });
+  const parts = [
+    `Third-party notices for LZ Loops\n${'='.repeat(32)}\n\nffmpeg: folder ffmpeg/ (GPLv3, source offer in ffmpeg/SOURCE.txt).`,
+    NOISE,
+    `Public Sans (web/fonts/)\nhttps://github.com/uswds/public-sans\n\n${readFileSync(join(ROOT, 'web', 'fonts', 'OFL.txt'), 'utf8').trim()}`,
+  ];
+  writeFileSync(join(OUT, 'THIRD-PARTY-NOTICES.txt'), `${parts.join(`\n\n${'-'.repeat(78)}\n`)}\n`);
+  cpSync(join(ROOT, 'LICENSE'), join(OUT, 'LICENSE.txt'));
+  // Electron lädt seine Binärdateien beim ersten require() nach; die Lizenztexte liegen daneben.
+  // (electron-builder 26.18 löscht sie vor afterExtract, deshalb hier und nicht dort.)
+  const dist = dirname(createRequire(import.meta.url)('electron'));
+  const distDir = dist.includes('Electron.app') ? dist.slice(0, dist.indexOf('Electron.app')) : dist;
+  for (const [from, to] of [['LICENSE', 'LICENSE.electron.txt'], ['LICENSES.chromium.html', 'LICENSES.chromium.html']]) {
+    if (!existsSync(join(distDir, from))) throw new Error(`${from} fehlt in ${distDir}`);
+    cpSync(join(distDir, from), join(OUT, to));
+  }
+  cpSync(join(ROOT, 'licenses', 'ffmpeg'), join(OUT, 'ffmpeg'), { recursive: true });
+  const manifest = JSON.parse(readFileSync(join(ROOT, 'scripts', 'ffmpeg-builds.json'), 'utf8'));
+  const t = Object.values(manifest.targets)[0];
+  writeFileSync(join(OUT, 'ffmpeg', 'SOURCE.txt'), `ffmpeg in LZ Loops: FFmpeg ${t.version}, ${t.provider}.
+Licence: GNU General Public License version 3 (GPL-3.0.txt). ffmpeg runs as a separate program;
+LZ Loops does not link it.
+
+Corresponding source (GPLv3 section 6): every LZ Loops release carries the exact source archives
+and the build script next to the installers. The same files are at ${t.page}
+Build script: ${t.buildScript}
+
+${manifest.sources.files.map((s) => `- ${s.name} (${s.for}) sha256 ${s.sha256}`).join('\n')}
+`);
+  console.log(`Lizenztexte → ${OUT}`);
+}
+
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) build();
