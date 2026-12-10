@@ -1,0 +1,515 @@
+import { LOOKS, PALETTES, PARAMS, FINISHES, TEXTSTYLES } from './looks.js';
+import { Renderer } from './renderer.js';
+import { SCREENS, defaultState, lookDefaults, sanitize, encodeCode, decodeCode, frameCount, drawText, textKey } from './state.js';
+
+const $ = (s) => document.querySelector(s);
+const STORE = 'lz-loops-state';
+const DESIGNS = 'lz-loops-designs';
+const LIVE = new BroadcastChannel('lz-loops');
+const fmt = new Intl.NumberFormat('de-DE', { maximumFractionDigits: 1, minimumFractionDigits: 1 });
+
+let state = load();
+let playing = true;
+let pausedPhase = 0;
+let server = null; // Antwort von /api/diag oder null
+
+// ---------- Darstellung (Auto/Hell/Dunkel) ----------
+function applyTheme(t) {
+  if (t === 'auto') document.documentElement.removeAttribute('data-theme');
+  else document.documentElement.dataset.theme = t;
+  document.querySelectorAll('[data-theme-set]').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.themeSet === t)));
+  localStorage.setItem('lz-loops-theme', t);
+}
+document.querySelectorAll('[data-theme-set]').forEach((b) => {
+  b.setAttribute('role', 'radio');
+  b.onclick = () => applyTheme(b.dataset.themeSet);
+});
+applyTheme(localStorage.getItem('lz-loops-theme') || 'auto');
+
+// ---------- Zustand ----------
+function load() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(STORE));
+    if (raw) return sanitize(raw);
+  } catch { /* leer */ }
+  return defaultState();
+}
+let saveTimer = 0;
+function changed(rebuildThumbs = false) {
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(() => localStorage.setItem(STORE, JSON.stringify(state)), 200);
+  LIVE.postMessage({ state });
+  syncUi();
+  if (rebuildThumbs) queueThumbs();
+}
+
+// ---------- Vorschau ----------
+const canvas = $('#vorschau');
+let renderer;
+try {
+  renderer = new Renderer(canvas);
+} catch (e) {
+  $('#rahmen').innerHTML = `<p class="melden fehler">${e.message}</p>`;
+}
+const textCanvas = document.createElement('canvas');
+
+function previewSize() {
+  const box = $('#rahmen').getBoundingClientRect();
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const aspect = state.width / state.height;
+  let w = box.width, h = box.width / aspect;
+  if (h > box.height) { h = box.height; w = h * aspect; }
+  const scale = Math.min(dpr, 1600 / Math.max(w, 1));
+  canvas.style.width = `${Math.floor(w)}px`;
+  canvas.style.height = `${Math.floor(h)}px`;
+  return [Math.max(16, Math.round(w * scale)), Math.max(16, Math.round(h * scale))];
+}
+
+function currentPhase() {
+  if (!playing) return pausedPhase;
+  return (Date.now() / 1000 / state.duration) % 1; // gemeinsame Uhr mit dem Ausgabefenster
+}
+
+function frame() {
+  if (renderer) {
+    const [w, h] = previewSize();
+    const key = textKey(state, w, h);
+    if (key !== renderer.textKey) renderer.setText(drawText(textCanvas, state.text, w, h, state.colors), key);
+    const ph = currentPhase();
+    try {
+      renderer.draw(state, ph, w, h);
+    } catch (e) {
+      toast(e.message);
+      console.error(e);
+      renderer = null;
+    }
+    $('#phase').value = ph;
+    $('#zeit').textContent = `${fmt.format(ph * state.duration)} / ${state.duration} s`;
+  }
+  requestAnimationFrame(frame);
+}
+
+$('#play').onclick = () => {
+  if (playing) { pausedPhase = currentPhase(); playing = false; } else playing = true;
+  $('#play').textContent = playing ? '❚❚' : '▶';
+  $('#play').setAttribute('aria-label', playing ? 'Pause' : 'Abspielen');
+};
+$('#phase').oninput = (e) => {
+  playing = false;
+  pausedPhase = Number(e.target.value);
+  $('#play').textContent = '▶';
+};
+
+// ---------- Schritte ----------
+document.querySelectorAll('.schritte button').forEach((b) => {
+  b.onclick = () => {
+    document.querySelectorAll('.schritte button').forEach((x) => x.classList.toggle('aktiv', x === b));
+    document.querySelectorAll('.panel').forEach((p) => { p.hidden = p.dataset.panel !== b.dataset.step; });
+    if (b.dataset.step === 'ausgeben') refreshServer();
+  };
+});
+
+// ---------- Look-Galerie mit Vorschaubildern ----------
+const thumbCanvas = document.createElement('canvas');
+let thumbRenderer = null;
+try { thumbRenderer = new Renderer(thumbCanvas, { preserve: true }); } catch { /* ohne Vorschaubilder */ }
+
+for (const look of LOOKS) {
+  const b = document.createElement('button');
+  b.className = 'karte';
+  b.dataset.look = look.id;
+  b.innerHTML = `<canvas width="240" height="135"></canvas><span>${look.name}</span><small>${look.hint}</small>`;
+  b.onclick = () => {
+    state.look = look.id;
+    // Look-Regler kommen aus dem Look, Bildregler (Helligkeit usw.) bleiben
+    const d = lookDefaults(look.id);
+    for (const p of PARAMS) if (p.look) state.params[p.key] = d[p.key];
+    changed();
+  };
+  $('#looks').append(b);
+}
+let thumbTimer = 0;
+function queueThumbs() {
+  clearTimeout(thumbTimer);
+  thumbTimer = setTimeout(renderThumbs, 250);
+}
+function renderThumbs() {
+  if (!thumbRenderer) return;
+  thumbRenderer.setText(null, '');
+  for (const look of LOOKS) {
+    const d = lookDefaults(look.id);
+    const params = { ...state.params };
+    for (const p of PARAMS) if (p.look) params[p.key] = d[p.key];
+    const s = { ...state, look: look.id, params };
+    try {
+      thumbRenderer.draw(s, 0.15, 240, 135);
+      const c = document.querySelector(`.karte[data-look="${look.id}"] canvas`);
+      c.getContext('2d').drawImage(thumbCanvas, 0, 0);
+    } catch (e) { console.error(e); }
+  }
+}
+
+// ---------- Regler ----------
+function slider(container, p) {
+  const label = document.createElement('label');
+  label.className = 'regler';
+  label.innerHTML = `<span>${p.label}</span><input type="range" min="${p.min}" max="${p.max}" step="${p.step}"><output></output>`;
+  const input = label.querySelector('input');
+  input.dataset.param = p.key;
+  input.oninput = () => { state.params[p.key] = Number(input.value); changed(); };
+  container.append(label);
+}
+for (const p of PARAMS) slider(p.look ? $('#look-regler') : $('#bild-regler'), p);
+
+function bindRange(sel, get, set, show = (v) => v) {
+  const el = $(sel);
+  el.oninput = () => { set(Number(el.value)); changed(); };
+  return () => { el.value = get(); el.nextElementSibling.textContent = show(get()); };
+}
+
+const syncers = [
+  bindRange('#finish-amount', () => state.finishAmount, (v) => { state.finishAmount = v; }, (v) => Math.round(v * 100)),
+  bindRange('#dauer', () => state.duration, (v) => { state.duration = v; }, (v) => `${v} s`),
+  bindRange('#text-groesse', () => state.text.size, (v) => { state.text.size = v; }, (v) => Math.round(v * 100)),
+  bindRange('#text-y', () => state.text.y, (v) => { state.text.y = v; }, (v) => Math.round(v * 100)),
+  bindRange('#text-gewicht', () => state.text.weight, (v) => { state.text.weight = v; }),
+];
+
+// Finishes und Textstile als Chips
+function chips(container, items, isOn, pick) {
+  for (const it of items) {
+    const b = document.createElement('button');
+    b.className = 'chip';
+    b.textContent = it.name;
+    b.onclick = () => { pick(it); changed(); };
+    b._on = () => isOn(it);
+    container.append(b);
+  }
+}
+chips($('#finishes'), FINISHES, (f) => state.finish === f.id, (f) => { state.finish = f.id; });
+chips($('#textstile'), TEXTSTYLES, (t) => state.text.style === t.id, (t) => { state.text.style = t.id; });
+chips($('#screens'), SCREENS, (s) => s.w === state.width && s.h === state.height || (s.id === 'eigen' && !SCREENS.some((x) => x.w === state.width && x.h === state.height)),
+  (s) => { if (s.w) { state.width = s.w; state.height = s.h; } });
+
+$('#text-inhalt').oninput = (e) => { state.text.content = e.target.value; changed(); };
+$('#text-farbe').oninput = (e) => { state.text.color = e.target.value; changed(); };
+$('#name').oninput = (e) => { state.name = e.target.value; changed(); };
+$('#fps').onchange = (e) => { state.fps = Number(e.target.value); changed(); };
+for (const id of ['#breite', '#hoehe']) {
+  $(id).onchange = () => {
+    const w = Math.round(Number($('#breite').value) / 2) * 2;
+    const h = Math.round(Number($('#hoehe').value) / 2) * 2;
+    if (w >= 16 && h >= 16 && w <= 8192 && h <= 8192) { state.width = w; state.height = h; changed(); }
+    else toast('Breite und Höhe zwischen 16 und 8192 Pixeln.');
+  };
+}
+$('#led-uebernehmen').onclick = () => {
+  const px = Number($('#led-px').value);
+  const w = Number($('#led-mx').value) * px, h = Number($('#led-my').value) * px;
+  if (w > 8192 || h > 8192) return toast(`${w} × ${h} ist größer als 8192 Pixel. Teile die Wand in mehrere Ausgänge.`);
+  state.width = w; state.height = h; changed();
+};
+$('#wuerfeln').onclick = () => { state.seed = Math.floor(Math.random() * 1000); changed(true); };
+
+// Farben
+function renderColors() {
+  const box = $('#farben');
+  box.innerHTML = '';
+  state.colors.forEach((c, i) => {
+    const inp = document.createElement('input');
+    inp.type = 'color';
+    inp.value = c;
+    inp.setAttribute('aria-label', `Farbe ${i + 1}`);
+    inp.oninput = () => { state.colors[i] = inp.value; changed(); };
+    inp.onchange = () => queueThumbs();
+    box.append(inp);
+  });
+  $('#farbe-plus').disabled = state.colors.length >= 5;
+  $('#farbe-minus').disabled = state.colors.length <= 2;
+}
+$('#farbe-plus').onclick = () => { state.colors.push(state.colors.at(-1)); renderColors(); changed(true); };
+$('#farbe-minus').onclick = () => { state.colors.pop(); renderColors(); changed(true); };
+$('#farbe-umkehren').onclick = () => { state.colors.reverse(); renderColors(); changed(true); };
+for (const pal of PALETTES) {
+  const b = document.createElement('button');
+  b.className = 'palette';
+  b.innerHTML = `<i>${pal.colors.map((c) => `<b style="background:${c}"></b>`).join('')}</i>${pal.name}`;
+  b.onclick = () => { state.colors = [...pal.colors]; renderColors(); changed(true); };
+  $('#paletten').append(b);
+}
+
+function syncUi() {
+  document.querySelectorAll('.karte').forEach((k) => k.setAttribute('aria-pressed', String(k.dataset.look === state.look)));
+  document.querySelectorAll('.chip').forEach((c) => c.setAttribute('aria-pressed', String(c._on())));
+  document.querySelectorAll('[data-param]').forEach((inp) => {
+    const p = PARAMS.find((x) => x.key === inp.dataset.param);
+    inp.value = state.params[p.key];
+    inp.nextElementSibling.textContent = p.step >= 1 ? state.params[p.key] : Math.round(state.params[p.key] * 100) / 100;
+  });
+  syncers.forEach((s) => s());
+  if (document.activeElement !== $('#name')) $('#name').value = state.name;
+  if (document.activeElement !== $('#text-inhalt')) $('#text-inhalt').value = state.text.content;
+  $('#text-farbe').value = state.text.color;
+  $('#breite').value = state.width;
+  $('#hoehe').value = state.height;
+  $('#fps').value = String(state.fps);
+  $('#seed-out').textContent = `#${state.seed}`;
+  const n = frameCount(state);
+  $('#meta').textContent = `${state.width} × ${state.height} · ${String(state.fps).replace('.', ',')} fps · ${state.duration} s · ${n} Bilder, Bild ${n + 1} ist wieder Bild 1`;
+  updateExportInfo();
+}
+
+// ---------- Eigene Designs ----------
+function designs() { try { return JSON.parse(localStorage.getItem(DESIGNS)) || []; } catch { return []; } }
+function renderDesigns() {
+  const ul = $('#designs');
+  ul.innerHTML = '';
+  const list = designs();
+  if (!list.length) ul.innerHTML = '<li class="meta">Noch keine gesicherten Designs.</li>';
+  list.forEach((d, i) => {
+    const li = document.createElement('li');
+    li.innerHTML = `<span class="grow"></span><button class="btn ghost">Laden</button><button class="btn ghost">Entfernen</button>`;
+    li.querySelector('.grow').textContent = d.name;
+    const [laden, weg] = li.querySelectorAll('button');
+    laden.onclick = () => { state = sanitize(d); renderColors(); changed(true); toast(`„${d.name}“ geladen`); };
+    weg.onclick = () => {
+      const all = designs();
+      const [removed] = all.splice(i, 1);
+      localStorage.setItem(DESIGNS, JSON.stringify(all));
+      renderDesigns();
+      toast(`„${removed.name}“ entfernt`, 'Rückgängig', () => {
+        const back = designs();
+        back.splice(i, 0, removed);
+        localStorage.setItem(DESIGNS, JSON.stringify(back));
+        renderDesigns();
+      });
+    };
+    ul.append(li);
+  });
+}
+$('#design-sichern').onclick = () => {
+  const all = designs().filter((d) => d.name !== state.name);
+  all.unshift(structuredClone(state));
+  localStorage.setItem(DESIGNS, JSON.stringify(all.slice(0, 50)));
+  renderDesigns();
+  toast(`„${state.name}“ gesichert`);
+};
+
+// ---------- Loop-Code ----------
+$('#code-kopieren').onclick = async () => {
+  const code = encodeCode(state);
+  try { await navigator.clipboard.writeText(code); toast('Loop-Code kopiert'); }
+  catch { prompt('Loop-Code', code); }
+};
+$('#code-einfuegen').onclick = () => {
+  $('#code-feld').value = '';
+  $('#code-fehler').hidden = true;
+  $('#code-dialog').showModal();
+};
+$('#code-laden').onclick = (e) => {
+  try {
+    state = decodeCode($('#code-feld').value);
+    renderColors();
+    changed(true);
+    toast(`„${state.name}“ geladen`);
+  } catch (err) {
+    e.preventDefault();
+    $('#code-fehler').textContent = err.message;
+    $('#code-fehler').hidden = false;
+  }
+};
+
+// ---------- Ausgabefenster ----------
+$('#ausgabe').onclick = () => {
+  localStorage.setItem(STORE, JSON.stringify(state));
+  window.open('ausgabe.html', 'lz-loops-ausgabe', 'popup,width=960,height=540');
+};
+LIVE.onmessage = (e) => { if (e.data?.hello) LIVE.postMessage({ state }); };
+
+// ---------- Ausgeben ----------
+async function refreshServer() {
+  try {
+    const r = await fetch('/api/diag');
+    server = r.ok ? await r.json() : null;
+  } catch { server = null; }
+  const box = $('#formate');
+  box.querySelectorAll('label').forEach((l) => l.remove());
+  const hint = $('#server-hinweis');
+  if (!server) {
+    hint.hidden = false;
+    hint.textContent = 'Videos schreibt der lokale LZ-Loops-Server (python3 server.py). Ohne ihn lädt der Browser nur Standbilder herunter.';
+  } else if (!server.ffmpeg) {
+    hint.hidden = false;
+    hint.textContent = 'ffmpeg wurde nicht gefunden. Installiere es (Mac: brew install ffmpeg) und starte den Server neu.';
+  } else hint.hidden = true;
+  const chosen = JSON.parse(localStorage.getItem('lz-loops-codecs') || '["prores"]');
+  for (const [key, c] of Object.entries(server?.codecs || {})) {
+    const l = document.createElement('label');
+    l.className = c.available ? '' : 'aus';
+    l.innerHTML = `<input type="checkbox" value="${key}" ${c.available ? '' : 'disabled'} ${c.available && chosen.includes(key) ? 'checked' : ''}> ${c.label}${c.available ? '' : ' <small>– dieses ffmpeg kann es nicht schreiben</small>'}`;
+    l.querySelector('input').onchange = () => {
+      localStorage.setItem('lz-loops-codecs', JSON.stringify(selectedCodecs()));
+      updateExportInfo();
+    };
+    box.append(l);
+  }
+  updateExportInfo();
+}
+function selectedCodecs() { return [...document.querySelectorAll('#formate input:checked')].map((i) => i.value); }
+
+function maxSize() {
+  const gl = document.createElement('canvas').getContext('webgl2');
+  if (!gl) return 0;
+  const v = gl.getParameter(gl.MAX_VIEWPORT_DIMS);
+  return Math.min(v[0], v[1], gl.getParameter(gl.MAX_RENDERBUFFER_SIZE));
+}
+const MAX = maxSize();
+
+function updateExportInfo() {
+  const n = frameCount(state);
+  const v = Number($('#varianten').value);
+  const tooBig = state.width > MAX || state.height > MAX;
+  $('#ausgabe-info').textContent = tooBig
+    ? `Diese Grafikkarte rendert höchstens ${MAX} Pixel je Seite.`
+    : `${v > 1 ? `${v} Loops à ` : ''}${n} Bilder in ${state.width} × ${state.height}. Ziel: ${server?.outDir || 'Downloads'}`;
+  $('#rendern').disabled = !server?.ffmpeg || !selectedCodecs().length || tooBig || busy;
+}
+$('#varianten').onchange = updateExportInfo;
+
+let busy = false;
+let cancel = false;
+function variantStates() {
+  const v = Number($('#varianten').value);
+  return Array.from({ length: v }, (_, i) => ({
+    ...structuredClone(state),
+    seed: (state.seed + i * 137) % 1000,
+    name: v > 1 ? `${state.name} V${String(i + 1).padStart(2, '0')}` : state.name,
+  }));
+}
+
+async function post(url, body, json = true) {
+  const r = await fetch(url, { method: 'POST', body: json ? JSON.stringify(body) : body, headers: json ? { 'Content-Type': 'application/json' } : {} });
+  const data = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(data.error || (data.errors || []).join('\n') || `Fehler ${r.status}`);
+  return data;
+}
+
+$('#rendern').onclick = async () => {
+  busy = true; cancel = false;
+  updateExportInfo();
+  $('#fortschritt').hidden = false;
+  const codecs = selectedCodecs();
+  const list = variantStates();
+  const off = document.createElement('canvas');
+  const tc = document.createElement('canvas');
+  let r;
+  try {
+    r = new Renderer(off);
+    for (let vi = 0; vi < list.length && !cancel; vi++) {
+      const st = list[vi];
+      const w = st.width, h = st.height, n = frameCount(st);
+      r.setText(drawText(tc, st.text, w, h, st.colors), textKey(st, w, h));
+      const job = await post('/api/export/start', { name: st.name, width: w, height: h, fps: st.fps, frames: n, codecs });
+      const bufs = [new Uint8Array(w * h * 4), new Uint8Array(w * h * 4)];
+      const gl = r.gl;
+      let pending = null;
+      const t0 = performance.now();
+      try {
+        for (let i = 0; i < n; i++) {
+          if (cancel) throw new Error('abgebrochen');
+          r.draw(st, i / n, w, h);
+          const buf = bufs[i % 2];
+          gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, buf);
+          if (pending) await pending;
+          pending = post(`/api/export/${job.id}/frame`, buf, false);
+          if (i % 4 === 0 || i === n - 1) {
+            const done = (vi + (i + 1) / n) / list.length;
+            $('#balken').style.width = `${done * 100}%`;
+            const rate = (i + 1) / ((performance.now() - t0) / 1000);
+            $('#fortschritt-text').textContent = `${st.name}: Bild ${i + 1} von ${n} · ${fmt.format(rate)} Bilder/s`;
+          }
+        }
+        await pending;
+      } catch (err) {
+        await post(`/api/export/${job.id}/cancel`, {}).catch(() => {});
+        throw err;
+      }
+      const res = await post(`/api/export/${job.id}/finish`, {});
+      res.files.forEach(addResult);
+    }
+    if (!cancel) toast(list.length > 1 ? `${list.length} Loops fertig` : 'Loop fertig');
+  } catch (err) {
+    if (err.message !== 'abgebrochen') toast(err.message);
+    else toast('Rendern abgebrochen');
+  } finally {
+    r?.gl.getExtension('WEBGL_lose_context')?.loseContext();
+    busy = false;
+    $('#fortschritt').hidden = true;
+    updateExportInfo();
+  }
+};
+$('#abbrechen').onclick = () => { cancel = true; };
+
+function addResult(path) {
+  const li = document.createElement('li');
+  li.textContent = path.split(/[\\/]/).pop();
+  li.title = path;
+  $('#ergebnisse').prepend(li);
+}
+
+$('#standbild').onclick = async () => {
+  const st = state;
+  const off = document.createElement('canvas');
+  const r = new Renderer(off, { preserve: true });
+  r.setText(drawText(document.createElement('canvas'), st.text, st.width, st.height, st.colors), 'x');
+  r.draw(st, playing ? currentPhase() : pausedPhase, st.width, st.height);
+  const blob = await new Promise((res) => off.toBlob(res, 'image/png'));
+  r.gl.getExtension('WEBGL_lose_context')?.loseContext();
+  if (server) {
+    try {
+      const res = await post(`/api/still?name=${encodeURIComponent(st.name)}`, blob, false);
+      addResult(res.file);
+      return toast('Standbild gespeichert');
+    } catch (e) { toast(e.message); return; }
+  }
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `${st.name}_${st.width}x${st.height}.png`;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+};
+$('#ordner').onclick = () => post('/api/reveal', {}).catch((e) => toast(e.message));
+
+// ---------- Toast ----------
+let toastTimer = 0;
+function toast(msg, action, fn) {
+  const t = $('#toast');
+  t.innerHTML = '';
+  t.append(msg);
+  if (action) {
+    const b = document.createElement('button');
+    b.className = 'btn ghost';
+    b.style.color = 'inherit';
+    b.textContent = action;
+    b.onclick = () => { fn(); t.hidden = true; };
+    t.append(' ', b);
+  }
+  t.hidden = false;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { t.hidden = true; }, action ? 8000 : 3500);
+}
+
+// ---------- Tastatur ----------
+document.addEventListener('keydown', (e) => {
+  if (e.target.closest('input, textarea, select')) return;
+  if (e.code === 'Space') { e.preventDefault(); $('#play').click(); }
+});
+
+// Start
+await document.fonts.load('700 40px "Public Sans"').catch(() => {});
+renderColors();
+renderDesigns();
+syncUi();
+refreshServer();
+queueThumbs();
+requestAnimationFrame(frame);

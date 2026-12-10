@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LZ Loops · Ausgabe</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #000; overflow: hidden; cursor: none; }
+  canvas { display: block; width: 100vw; height: 100vh; object-fit: contain; }
+  @font-face { font-family: 'Public Sans'; font-weight: 100 900; src: url(fonts/public-sans-latin-wght-normal.woff2) format('woff2'); }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<script type="module">
+  import { Renderer } from './renderer.js';
+  import { sanitize, defaultState, drawText, textKey } from './state.js';
+  // Ausgabe für einen zweiten Bildschirm: Doppelklick = Vollbild.
+  // Läuft auf derselben Uhr wie das Studio, beide Fenster zeigen dasselbe Bild.
+  let state;
+  try { state = sanitize(JSON.parse(localStorage.getItem('lz-loops-state'))); } catch { state = defaultState(); }
+  const ch = new BroadcastChannel('lz-loops');
+  ch.onmessage = (e) => { if (e.data?.state) state = sanitize(e.data.state); };
+  ch.postMessage({ hello: true });
+  const canvas = document.getElementById('c');
+  const r = new Renderer(canvas);
+  const tc = document.createElement('canvas');
+  await document.fonts.load('700 40px "Public Sans"').catch(() => {});
+  function size() {
+    const dpr = window.devicePixelRatio || 1;
+    const W = innerWidth * dpr, H = innerHeight * dpr, a = state.width / state.height;
+    return W / H > a ? [Math.round(H * a), Math.round(H)] : [Math.round(W), Math.round(W / a)];
+  }
+  function frame() {
+    const [w, h] = size();
+    const key = textKey(state, w, h);
+    if (key !== r.textKey) r.setText(drawText(tc, state.text, w, h, state.colors), key);
+    r.draw(state, (Date.now() / 1000 / state.duration) % 1, w, h);
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+  addEventListener('dblclick', () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen());
+</script>
+</body>
+</html>

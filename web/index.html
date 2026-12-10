@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>LZ Loops</title>
+<link rel="stylesheet" href="app.css">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ccircle cx='8' cy='8' r='6' fill='%23D6402E'/%3E%3C/svg%3E">
+</head>
+<body>
+<header class="kopf">
+  <div class="marke">
+    <img class="logo logo-hell" src="brand/lzm_hauptlogo_navy.svg" alt="Lars Zumpe Medienproduktion">
+    <img class="logo logo-dunkel" src="brand/lzm_hauptlogo_offwhite.svg" alt="">
+    <span class="produkt">Loops</span>
+  </div>
+  <input id="name" class="name" aria-label="Name des Loops" maxlength="60">
+  <div class="kopf-aktionen">
+    <button class="btn ghost" id="code-kopieren" title="Design als Loop-Code kopieren">Code kopieren</button>
+    <button class="btn ghost" id="code-einfuegen" title="Loop-Code einfügen">Code einfügen</button>
+    <button class="btn ghost" id="ausgabe" title="Vollbild-Ausgabe für einen zweiten Bildschirm öffnen">Ausgabe öffnen</button>
+    <div class="segment" role="radiogroup" aria-label="Darstellung">
+      <button data-theme-set="auto" aria-label="Automatisch" title="Automatisch">A</button>
+      <button data-theme-set="light" aria-label="Hell" title="Hell">☀</button>
+      <button data-theme-set="dark" aria-label="Dunkel" title="Dunkel">☾</button>
+    </div>
+  </div>
+</header>
+
+<main class="arbeitsflaeche">
+  <section class="buehne" aria-label="Vorschau">
+    <div class="rahmen" id="rahmen">
+      <canvas id="vorschau"></canvas>
+    </div>
+    <div class="transport">
+      <button class="btn rund" id="play" aria-label="Pause">❚❚</button>
+      <input type="range" id="phase" min="0" max="1" step="0.001" value="0" aria-label="Position im Loop">
+      <span class="zeit" id="zeit">0,0 / 12 s</span>
+    </div>
+    <p class="meta" id="meta"></p>
+  </section>
+
+  <aside class="seite">
+    <nav class="schritte" aria-label="Schritte">
+      <button data-step="look" class="aktiv">Look</button>
+      <button data-step="finish">Finish</button>
+      <button data-step="farbe">Farbe</button>
+      <button data-step="bewegung">Bewegung</button>
+      <button data-step="text">Text</button>
+      <button data-step="bildschirm">Bildschirm</button>
+      <button data-step="ausgeben" class="haupt">Ausgeben</button>
+    </nav>
+
+    <div class="panel" data-panel="look">
+      <div class="galerie" id="looks"></div>
+      <h3>Meine Designs</h3>
+      <div class="zeile">
+        <button class="btn" id="design-sichern">Design sichern</button>
+      </div>
+      <ul class="liste" id="designs"></ul>
+    </div>
+
+    <div class="panel" data-panel="finish" hidden>
+      <div class="chips" id="finishes"></div>
+      <label class="regler"><span>Stärke</span><input type="range" id="finish-amount" min="0" max="1" step="0.01"><output></output></label>
+      <div id="bild-regler"></div>
+    </div>
+
+    <div class="panel" data-panel="farbe" hidden>
+      <div class="farben" id="farben"></div>
+      <div class="zeile">
+        <button class="btn ghost" id="farbe-plus">Farbe hinzufügen</button>
+        <button class="btn ghost" id="farbe-minus">Letzte entfernen</button>
+        <button class="btn ghost" id="farbe-umkehren">Umkehren</button>
+      </div>
+      <h3>Paletten</h3>
+      <div class="paletten" id="paletten"></div>
+    </div>
+
+    <div class="panel" data-panel="bewegung" hidden>
+      <div id="look-regler"></div>
+      <label class="regler"><span>Loop-Länge</span><input type="range" id="dauer" min="4" max="60" step="1"><output></output></label>
+      <div class="zeile">
+        <span class="label">Variante</span>
+        <output id="seed-out" class="pill"></output>
+        <button class="btn" id="wuerfeln">Neu würfeln</button>
+      </div>
+      <p class="hinweis">Jeder Loop endet genau auf seinem ersten Bild. Länge und Bildrate bestimmen nur das Tempo, nie eine Naht.</p>
+    </div>
+
+    <div class="panel" data-panel="text" hidden>
+      <label class="feld"><span>Titel</span><textarea id="text-inhalt" rows="2" placeholder="Leer lassen für reinen Hintergrund"></textarea></label>
+      <div class="chips" id="textstile"></div>
+      <label class="regler"><span>Größe</span><input type="range" id="text-groesse" min="0.03" max="0.3" step="0.005"><output></output></label>
+      <label class="regler"><span>Höhe</span><input type="range" id="text-y" min="0.1" max="0.9" step="0.01"><output></output></label>
+      <label class="regler"><span>Stärke</span><input type="range" id="text-gewicht" min="200" max="900" step="100"><output></output></label>
+      <label class="feld inline"><span>Textfarbe</span><input type="color" id="text-farbe"></label>
+    </div>
+
+    <div class="panel" data-panel="bildschirm" hidden>
+      <div class="chips" id="screens"></div>
+      <div class="zeile">
+        <label class="feld klein"><span>Breite</span><input type="number" id="breite" min="16" max="8192" step="2"></label>
+        <span class="mal">×</span>
+        <label class="feld klein"><span>Höhe</span><input type="number" id="hoehe" min="16" max="8192" step="2"></label>
+      </div>
+      <details class="led">
+        <summary>LED-Wand aus Modulen berechnen</summary>
+        <div class="zeile">
+          <label class="feld klein"><span>Module breit</span><input type="number" id="led-mx" min="1" value="8"></label>
+          <label class="feld klein"><span>Module hoch</span><input type="number" id="led-my" min="1" value="4"></label>
+          <label class="feld klein"><span>Pixel je Modul</span><input type="number" id="led-px" min="8" value="128"></label>
+        </div>
+        <button class="btn" id="led-uebernehmen">Größe übernehmen</button>
+      </details>
+      <label class="feld"><span>Bildrate</span>
+        <select id="fps">
+          <option>23.976</option><option>24</option><option>25</option><option>29.97</option>
+          <option>30</option><option>50</option><option>59.94</option><option>60</option>
+        </select>
+      </label>
+    </div>
+
+    <div class="panel" data-panel="ausgeben" hidden>
+      <div id="server-hinweis" class="melden warn" hidden></div>
+      <fieldset class="formate" id="formate"><legend>Formate</legend></fieldset>
+      <label class="feld"><span>Varianten</span>
+        <select id="varianten">
+          <option value="1">Nur dieses Design</option>
+          <option value="3">3 Varianten</option>
+          <option value="5">5 Varianten</option>
+          <option value="10">10 Varianten (Paket)</option>
+        </select>
+      </label>
+      <p class="hinweis" id="ausgabe-info"></p>
+      <div class="zeile">
+        <button class="btn primaer" id="rendern">Video rendern</button>
+        <button class="btn" id="standbild">Standbild speichern</button>
+      </div>
+      <div class="fortschritt" id="fortschritt" hidden>
+        <div class="balken"><span id="balken"></span></div>
+        <div class="zeile"><span id="fortschritt-text" class="meta"></span><button class="btn ghost" id="abbrechen">Abbrechen</button></div>
+      </div>
+      <ul class="liste" id="ergebnisse"></ul>
+      <button class="btn ghost" id="ordner">Ausgabeordner öffnen</button>
+    </div>
+  </aside>
+</main>
+
+<dialog id="code-dialog">
+  <form method="dialog">
+    <h2>Loop-Code einfügen</h2>
+    <textarea id="code-feld" rows="5" placeholder="LZL1.…"></textarea>
+    <p class="melden fehler" id="code-fehler" hidden></p>
+    <div class="dialog-aktionen">
+      <button class="btn ghost" value="abbrechen">Abbrechen</button>
+      <button class="btn primaer" id="code-laden" value="laden">Design laden</button>
+    </div>
+  </form>
+</dialog>
+
+<div class="toast" id="toast" role="status" hidden></div>
+<script type="module" src="app.js"></script>
+</body>
+</html>
