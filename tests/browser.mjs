@@ -8,7 +8,7 @@ import { join } from 'node:path';
 
 const PORT = 4297;
 const out = mkdtempSync(join(tmpdir(), 'lz-loops-'));
-const srv = spawn('python3', ['server.py', '--no-browser'], { env: { ...process.env, LZ_LOOPS_PORT: String(PORT), LZ_LOOPS_OUT: out }, stdio: 'inherit' });
+const srv = spawn(process.execPath, ['electron/server.cjs', '--no-browser'], { env: { ...process.env, LZ_LOOPS_PORT: String(PORT), LZ_LOOPS_OUT: out }, stdio: 'inherit' });
 const fail = (m) => { console.error('FEHLER:', m); process.exitCode = 1; };
 
 try {
