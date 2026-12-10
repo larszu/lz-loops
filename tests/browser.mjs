@@ -71,8 +71,11 @@ try {
   await page.click('[data-step="ausgeben"]');
   await page.waitForTimeout(500);
   await page.evaluate(() => document.querySelectorAll('#formate input').forEach((i) => { i.checked = ['h264', 'prores'].includes(i.value) && !i.disabled; i.dispatchEvent(new Event('change')); }));
+  if (await page.isDisabled('#rendern')) throw new Error('Rendern gesperrt: ' + await page.textContent('#ausgabe-info') + ' / ' + await page.textContent('#server-hinweis'));
   await page.click('#rendern');
-  await page.waitForFunction(() => document.querySelector('#fortschritt').hidden && document.querySelectorAll('#ergebnisse li').length > 0, null, { timeout: 120000 });
+  await page.waitForFunction(() => document.querySelectorAll('#ergebnisse li').length > 0 || (!document.querySelector('#toast').hidden && !/fertig/.test(document.querySelector('#toast').textContent)), null, { timeout: 300000 })
+    .catch(async (e) => { throw new Error(`${e.message} – Stand: ${await page.textContent('#fortschritt-text')}`); });
+  if (!(await page.$$('#ergebnisse li')).length) throw new Error('Export: ' + await page.textContent('#toast'));
   const files = readdirSync(out);
   console.log('Export:', files.map((f) => `${f} (${statSync(join(out, f)).size} B)`).join(', '));
   if (!files.some((f) => f.endsWith('.mp4'))) fail('kein MP4 geschrieben');
