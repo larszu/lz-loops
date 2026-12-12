@@ -126,6 +126,7 @@ try {
   if (!files.some((f) => f.endsWith('.mp4'))) fail('kein MP4 geschrieben');
   await page.screenshot({ path: join(out, 'studio.png') });
   console.log('Bildschirmfoto:', join(out, 'studio.png'));
+  if (await page.getAttribute('#play', 'aria-label') === 'Pause') await page.click('#play');
   const popup = page.waitForEvent('popup');
   await page.click('#lyrics');
   const lyrics = await popup;
@@ -141,12 +142,19 @@ try {
   await lyrics.click('#iGo');
   await lyrics.waitForFunction(() => window.LS.P.layers[0].clips[0]?.text === 'Unser Test');
   await lyrics.click('#bExport');
-  await lyrics.waitForSelector('#dExport input[value]:checked', { state: 'attached' });
-  await lyrics.check('#dExport input[value=png_seq]');
-  for (const box of await lyrics.locator('#dExport input[value]:checked:not([value=png_seq])').all()) await box.uncheck();
+  await lyrics.waitForFunction(() => document.querySelector('#dExport input[value]:checked') !== null);
+  const formats = lyrics.locator('#dExport fieldset:first-of-type input');
+  for (const box of await formats.all()) {
+    if (await box.isEnabled()) await box.setChecked(await box.getAttribute('value') === 'png_seq');
+  }
+  await lyrics.check('#exCombined');
   await lyrics.click('#exGo');
-  await lyrics.waitForFunction(() => /Fertig|Fehler/.test(document.querySelector('#exMsg').textContent));
-  if (!(await lyrics.textContent('#exMsg')).includes('Fertig')) fail(await lyrics.textContent('#exMsg'));
+  await lyrics.waitForFunction(() => !document.querySelector('#exGo').disabled && document.querySelector('#exMsg').textContent,
+    null, { timeout: 180000 }).catch(async e => {
+      throw new Error(e.message + ' – Lyrics: ' + await lyrics.textContent('#exMsg') + ' / ' + errors.join(', '));
+    });
+  const resultText = await lyrics.textContent('#exMsg');
+  if (!resultText.includes('Fertig')) throw new Error('Lyrics: ' + resultText);
   const exportsDir = join(out, 'lyrics', 'Exporte');
   const folder = join(exportsDir, readdirSync(exportsDir)[0]);
   if (readdirSync(join(folder, 'lyrics_ALLE_png_seq')).length !== 10) fail('Lyrics-Export unvollständig');
