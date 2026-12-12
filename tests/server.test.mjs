@@ -36,7 +36,7 @@ describe('Export', { skip: !hasFfmpeg && 'ffmpeg fehlt' }, () => {
   before(async () => {
     out = mkdtempSync(join(tmpdir(), 'lzl-out-'));
     srv = createServer({ outDir: out });
-    await new Promise((r) => srv.listen(0, '127.0.0.1', r));
+    await new Promise((resolve, reject) => srv.once('error', reject).listen(0, '127.0.0.1', resolve));
     base = `http://127.0.0.1:${srv.address().port}`;
   });
   after(() => { srv.close(); rmSync(out, { recursive: true, force: true }); });

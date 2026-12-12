@@ -405,6 +405,12 @@ $('#code-laden').onclick = (e) => {
 };
 
 // ---------- Ausgabefenster ----------
+let lyricsWindow;
+$('#lyrics').onclick = () => {
+  localStorage.setItem(STORE, JSON.stringify(state));
+  if (!lyricsWindow || lyricsWindow.closed) lyricsWindow = window.open('lyrics.html', 'lz-loops-lyrics');
+  lyricsWindow?.focus();
+};
 $('#ausgabe').onclick = () => {
   localStorage.setItem(STORE, JSON.stringify(state));
   window.open('ausgabe.html', 'lz-loops-ausgabe', 'popup,width=960,height=540');
@@ -417,6 +423,7 @@ async function refreshServer() {
     const r = await fetch('/api/diag');
     server = r.ok ? await r.json() : null;
   } catch { server = null; }
+  $('#lyrics').hidden = !server;
   const box = $('#formate');
   box.querySelectorAll('label').forEach((l) => l.remove());
   const hint = $('#server-hinweis');

@@ -22,6 +22,18 @@
 
 **Code kopieren / Code einfügen**: Ein Design passt als Loop-Code (`LZL1.…`) in eine Nachricht. Wer ihn einfügt, bekommt genau dasselbe Design und kann es auf seinem Rechner rendern. **Meine Designs** sichert Designs im Browser.
 
+## Lyrics für Resolume
+
+In der Desktop-App oder bei laufendem lokalem Server öffnet **Lyrics öffnen** ein zweites Fenster. Das Loop-Studio bleibt bedienbar.
+
+1. Wähle **Öffnen** für eine der drei Vorlagen oder richte ein neues Projekt mit Auflösung, Bildrate, Länge und Start-Timecode ein. Lade bei Bedarf die Audiodatei.
+2. **Loop aus Studio** fügt das aktuelle Design mit Titel und Kamera als Hintergrund für die gesamte Projektlänge ein. Es wird als Kopie im Projekt gespeichert. Eigene Videos und Bilder sind im Loop-Code nicht enthalten. Ein Bild kannst du direkt als Hintergrund in Lyrics laden.
+3. **Lyrics importieren** liest Text, LRC, SRT und VTT. Zeilen mit Zeitangaben landen direkt auf der Timeline. Für ungetimten Text starte die Wiedergabe mit der Leertaste, drücke bei jeder neuen Zeile **T** und am Schluss **Umschalt+T**. Ein Doppelklick in eine Spur erzeugt einen Clip.
+4. **Speichern** schreibt die Projektdatei unter Dokumente/LZ Loops/Lyrics/Projekte. Audio liegt separat in Medien. Beim Wechsel auf einen anderen Rechner musst du die Audiodatei mitnehmen und gegebenenfalls neu zuweisen.
+5. **Exportieren** schreibt unter Exporte die gewählten Ebenen zusammen oder einzeln, die Cue-Liste als CSV und das Projekt. Für transparenten Text blende den Hintergrund aus oder exportiere die Ebenen einzeln. ProRes 4444 und PNG unterstützen Transparenz. HAP Alpha benötigt ein passendes ffmpeg. Die MP4-Vorschau enthält auf Wunsch das geladene Audio und wird nur für die Gesamtausgabe erzeugt.
+
+**System prüfen** zeigt verfügbare Formate und optionale Programme an. Für den YouTube-Import werden yt-dlp und Deno benötigt, für Texterkennung Tesseract mit passendem Sprachpaket. Verwende nur Inhalte, für die du die nötigen Rechte hast. Den Datenordner im Browserbetrieb kannst du über `LZ_LOOPS_LYRICS_DATA` einstellen.
+
 ## Nahtlos, Bild für Bild
 
 Die Zeit steckt in jedem Look nur als Kreisbewegung `cos/sin(2π · Phase · k)` mit ganzzahligem `k`. Ein Loop aus N Bildern rendert die Phasen 0, 1/N, …, (N−1)/N, deshalb wäre Bild N+1 wieder Bild 1. `tests/browser.mjs` prüft das für jeden Look mit jedem Finish (Phase 0 gegen Phase 1, einschließlich Korn).

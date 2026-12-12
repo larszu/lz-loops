@@ -8,7 +8,7 @@ import { join } from 'node:path';
 
 const PORT = Number(process.env.LZ_TEST_PORT) || 4297;
 const out = mkdtempSync(join(tmpdir(), 'lz-loops-'));
-const srv = spawn(process.execPath, ['electron/server.cjs', '--no-browser'], { env: { ...process.env, LZ_LOOPS_PORT: String(PORT), LZ_LOOPS_OUT: out }, stdio: 'inherit' });
+const srv = spawn(process.execPath, ['electron/server.cjs', '--no-browser'], { env: { ...process.env, LZ_LOOPS_PORT: String(PORT), LZ_LOOPS_OUT: out, LZ_LOOPS_LYRICS_DATA: join(out, 'lyrics') }, stdio: 'inherit' });
 const fail = (m) => { console.error('FEHLER:', m); process.exitCode = 1; };
 
 try {
@@ -126,6 +126,31 @@ try {
   if (!files.some((f) => f.endsWith('.mp4'))) fail('kein MP4 geschrieben');
   await page.screenshot({ path: join(out, 'studio.png') });
   console.log('Bildschirmfoto:', join(out, 'studio.png'));
+  const popup = page.waitForEvent('popup');
+  await page.click('#lyrics');
+  const lyrics = await popup;
+  lyrics.on('pageerror', e => errors.push(e.message));
+  await lyrics.waitForFunction(() => window.LS);
+  await lyrics.evaluate(() => { window.LS.P = { ...window.LS.P, width: 160, height: 90, duration: 0.4 }; });
+  await lyrics.click('#bLoop');
+  await lyrics.waitForFunction(() => window.LS.P.layers.some(l => l.style.loop?.startsWith('LZL1.') && l.clips[0].end === 0.4));
+  await lyrics.click('#bImport');
+  await lyrics.fill('#iText', 'Unser Test');
+  await lyrics.check('input[name=it][value=timeline]');
+  await lyrics.fill('#iDur', '0.4');
+  await lyrics.click('#iGo');
+  await lyrics.waitForFunction(() => window.LS.P.layers[0].clips[0]?.text === 'Unser Test');
+  await lyrics.click('#bExport');
+  await lyrics.waitForSelector('#dExport input[value]:checked', { state: 'attached' });
+  await lyrics.check('#dExport input[value=png_seq]');
+  for (const box of await lyrics.locator('#dExport input[value]:checked:not([value=png_seq])').all()) await box.uncheck();
+  await lyrics.click('#exGo');
+  await lyrics.waitForFunction(() => /Fertig|Fehler/.test(document.querySelector('#exMsg').textContent));
+  if (!(await lyrics.textContent('#exMsg')).includes('Fertig')) fail(await lyrics.textContent('#exMsg'));
+  const exportsDir = join(out, 'lyrics', 'Exporte');
+  const folder = join(exportsDir, readdirSync(exportsDir)[0]);
+  if (readdirSync(join(folder, 'lyrics_ALLE_png_seq')).length !== 10) fail('Lyrics-Export unvollständig');
+  await lyrics.close();
   errors.forEach((e) => fail('Konsole: ' + e));
   await browser.close();
 } finally {

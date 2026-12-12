@@ -30,14 +30,20 @@ function createWindow() {
     webPreferences: { contextIsolation: true, sandbox: true },
   });
   win.webContents.setWindowOpenHandler(({ url }) => {
-    if (url.startsWith(base)) {
+    if (url === base + 'lyrics.html') {
+      return { action: 'allow', overrideBrowserWindowOptions: {
+        width: 1440, height: 900, minWidth: 380, minHeight: 500, autoHideMenuBar: true,
+        backgroundColor: '#1E1F23', title: 'LZ Loops · Lyrics',
+      } };
+    }
+    if (url === base + 'ausgabe.html') {
       // Ausgabefenster für den zweiten Bildschirm
       return { action: 'allow', overrideBrowserWindowOptions: { width: 960, height: 540, backgroundColor: '#000000', autoHideMenuBar: true, title: 'LZ Loops · Ausgabe' } };
     }
-    shell.openExternal(url);
+    if (/^https?:/.test(url) && !url.startsWith(base)) shell.openExternal(url);
     return { action: 'deny' };
   });
-  win.webContents.on('will-navigate', (e, url) => { if (!url.startsWith(base)) { e.preventDefault(); shell.openExternal(url); } });
+  win.webContents.on('will-navigate', (e, url) => { if (!url.startsWith(base)) { e.preventDefault(); if (/^https?:/.test(url)) shell.openExternal(url); } });
   win.loadURL(base);
   win.on('closed', () => { win = null; });
 }
@@ -48,11 +54,28 @@ app.whenReady().then(() => {
   if (process.platform === 'darwin') Menu.setApplicationMenu(Menu.buildFromTemplate([{ role: 'appMenu' }, { role: 'editMenu' }, { role: 'viewMenu' }, { role: 'windowMenu' }]));
   else Menu.setApplicationMenu(null);
   const outDir = path.join(app.getPath('videos'), 'LZ Loops');
-  const server = createServer({ outDir, ffmpeg: ffmpegPath(), reveal: (dir) => shell.openPath(dir) });
-  server.listen(0, '127.0.0.1', () => {
-    base = `http://127.0.0.1:${server.address().port}/`;
+  const lyricsDir = path.join(app.getPath('documents'), 'LZ Loops', 'Lyrics');
+  const reveal = (p) => { if (fs.existsSync(p) && fs.statSync(p).isFile()) shell.showItemInFolder(p); else shell.openPath(p); };
+  const server = createServer({ outDir, ffmpeg: ffmpegPath(), reveal, lyricsDir });
+  // Chromium speichert Designs pro Origin. Den zufälligen Port nach Möglichkeit wiederverwenden.
+  const portFile = path.join(app.getPath('userData'), 'studio-port');
+  let port = 0;
+  try {
+    const saved = Number(fs.readFileSync(portFile, 'utf8'));
+    if (Number.isInteger(saved) && saved >= 1024 && saved <= 65535) port = saved;
+  } catch { /* erster Start */ }
+  server.on('error', (err) => {
+    if (!port || err.code !== 'EADDRINUSE') throw err;
+    port = 0;
+    server.listen(0, '127.0.0.1');
+  });
+  server.once('listening', () => {
+    const actual = server.address().port;
+    try { fs.writeFileSync(portFile, String(actual)); } catch (err) { console.warn(err.message); }
+    base = `http://127.0.0.1:${actual}/`;
     createWindow();
   });
+  server.listen(port, '127.0.0.1');
   app.on('activate', () => { if (!win && base) createWindow(); });
 });
 
