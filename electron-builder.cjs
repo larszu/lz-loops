@@ -27,7 +27,7 @@ module.exports = {
   productName: 'LZ Loops',
   copyright: `Copyright © ${new Date().getFullYear()} Lars Zumpe`,
   directories: { output: 'release', buildResources: 'build' },
-  files: ['electron/**/*', 'web/**/*', 'package.json'],
+  files: ['electron/**/*', 'web/**/*', 'vorlagen/**/*', 'package.json'],
   extraMetadata: { type: 'commonjs', main: 'electron/main.cjs' },
   npmRebuild: false,
   afterPack,

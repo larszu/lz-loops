@@ -2,16 +2,26 @@ name: release
 on:
   push:
     tags: ['v*']
+    branches: [main]
+    paths: ['.github/workflows/release.yml']
   workflow_dispatch:
 permissions:
   contents: write
 jobs:
   # Erst die Release anlegen, damit die drei Bauten nicht gleichzeitig eine erzeugen
   release:
-    if: startsWith(github.ref, 'refs/tags/v')
+    outputs:
+      tag: ${{ steps.prepare.outputs.tag }}
     runs-on: ubuntu-latest
     steps:
-      - run: gh release view "$GITHUB_REF_NAME" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1 || gh release create "$GITHUB_REF_NAME" -R "$GITHUB_REPOSITORY" --title "LZ Loops ${GITHUB_REF_NAME#v}" --generate-notes
+      - uses: actions/checkout@v4
+      - id: prepare
+        shell: bash
+        run: |
+          TAG="$GITHUB_REF_NAME"
+          if [[ "$GITHUB_REF" != refs/tags/* ]]; then TAG=v0.1.0; fi
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          gh release view "$TAG" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1 || gh release create "$TAG" -R "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "LZ Loops ${TAG#v}" --generate-notes --draft
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
   build:
@@ -31,19 +41,22 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
-        with: { node-version: 24, cache: npm }
+        with: { node-version: 24.x, cache: npm }
       - run: npm ci
       - name: Version aus dem Tag
-        if: startsWith(github.ref, 'refs/tags/v')
+        if: needs.release.outputs.tag != ''
         shell: bash
-        run: npm version "${GITHUB_REF#refs/tags/v}" --no-git-tag-version --allow-same-version
+        env:
+          TAG: ${{ needs.release.outputs.tag }}
+        run: npm version "${TAG#v}" --no-git-tag-version --allow-same-version
+      - run: node --test tests/server.test.mjs
       - run: npm run ${{ matrix.dist }} -- --publish never
       - name: An die Release hängen
-        if: startsWith(github.ref, 'refs/tags/v')
+        if: needs.release.outputs.tag != ''
         shell: bash
         run: |
           shopt -s nullglob
-          gh release upload "$GITHUB_REF_NAME" release/*.dmg release/*.zip release/*.exe release/*.AppImage release/latest*.yml release/*.blockmap --clobber
+          gh release upload "${{ needs.release.outputs.tag }}" release/*.dmg release/*.zip release/*.exe release/*.AppImage release/latest*.yml release/*.blockmap --clobber
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       - name: Installer als Artefakt (ohne Tag)
@@ -58,8 +71,8 @@ jobs:
           retention-days: 1
   # GPLv3 Abschnitt 6: die genauen ffmpeg-Quellen und das Bauskript neben den Installern
   sources:
-    needs: build
-    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [release, build]
+    if: needs.release.outputs.tag != ''
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -67,5 +80,12 @@ jobs:
         with: { node-version: 24 }
       - run: node scripts/ffmpeg-fetch.mjs --source
       - run: gh release upload "$GITHUB_REF_NAME" vendor/ffmpeg/sources/* --clobber
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+  publish:
+    needs: [release, build, sources]
+    runs-on: ubuntu-latest
+    steps:
+      - run: gh release edit "${{ needs.release.outputs.tag }}" -R "$GITHUB_REPOSITORY" --draft=false
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

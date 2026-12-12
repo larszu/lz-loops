@@ -9,6 +9,7 @@ const os = require('node:os');
 const path = require('node:path');
 const crypto = require('node:crypto');
 const { spawn, spawnSync } = require('node:child_process');
+const { createLyrics } = require('./lyrics.cjs');
 
 const VERSION = require('../package.json').version;
 
@@ -29,7 +30,8 @@ const CODECS = {
 };
 
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
-  '.svg': 'image/svg+xml', '.png': 'image/png', '.woff2': 'font/woff2', '.json': 'application/json', '.txt': 'text/plain; charset=utf-8' };
+  '.svg': 'image/svg+xml', '.png': 'image/png', '.woff2': 'font/woff2', '.json': 'application/json', '.txt': 'text/plain; charset=utf-8',
+  '.mjs': 'text/javascript; charset=utf-8', '.ttf': 'font/ttf', '.otf': 'font/otf' };
 
 function safeName(s) {
   const out = String(s ?? '').normalize('NFC').replace(/[^\p{L}\p{N}_\- ]+/gu, '').trim().replace(/ /g, '_');
@@ -54,7 +56,7 @@ function defaultOutDir() {
   return path.join(os.homedir(), process.platform === 'win32' ? 'Videos' : 'Movies', 'LZ Loops');
 }
 
-function createServer({ webDir = path.join(__dirname, '..', 'web'), outDir = defaultOutDir(), ffmpeg = 'ffmpeg', reveal } = {}) {
+function createServer({ webDir = path.join(__dirname, '..', 'web'), outDir = defaultOutDir(), ffmpeg = 'ffmpeg', reveal, lyricsDir } = {}) {
   let encoders = null;
   function getEncoders() {
     if (encoders) return encoders;
@@ -80,6 +82,7 @@ function createServer({ webDir = path.join(__dirname, '..', 'web'), outDir = def
   }
 
   const jobs = new Map();
+  const lyrics = createLyrics({ dataDir: lyricsDir, ffmpeg, getEncoders, reveal });
 
   function startJob(spec) {
     const w = Math.trunc(spec.width), h = Math.trunc(spec.height), frames = Math.trunc(spec.frames);
@@ -172,8 +175,14 @@ function createServer({ webDir = path.join(__dirname, '..', 'web'), outDir = def
   }
 
   const server = http.createServer(async (req, res) => {
-    const url = new URL(req.url, 'http://x');
     try {
+      const host = req.headers.host;
+      if (!/^(127\.0\.0\.1|localhost)(:\d+)?$/i.test(host) ||
+          (req.headers.origin && req.headers.origin !== 'http://' + host)) {
+        return send(res, 403, { error: 'Nur lokale Anfragen aus dem Studio sind erlaubt' });
+      }
+      const url = new URL(req.url, 'http://x');
+      if (url.pathname.startsWith('/api/lyrics/')) return await lyrics.handle(req, res, url);
       if (req.method === 'GET' && url.pathname === '/api/diag') return send(res, 200, diag());
       if (req.method === 'GET') return serveStatic(req, res, url.pathname);
       if (req.method !== 'POST') return send(res, 405, { error: 'Methode nicht erlaubt' });
@@ -215,6 +224,8 @@ function createServer({ webDir = path.join(__dirname, '..', 'web'), outDir = def
     }
   });
   server.outDir = outDir;
+  server.lyricsDirs = lyrics.dirs;
+  server.on('close', () => lyrics.close());
   return server;
 }
 

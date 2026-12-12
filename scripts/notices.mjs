@@ -1,7 +1,7 @@
 // Sammelt die Lizenztexte von allem, was die App mitliefert, in vendor/legal/
 // (electron-builder legt den Ordner als <resources>/legal ins Paket):
 //   LICENSE.txt                 eigene Lizenz
-//   THIRD-PARTY-NOTICES.txt     Simplex-Rauschen (MIT), Public Sans (OFL)
+//   THIRD-PARTY-NOTICES.txt     Simplex-Rauschen (MIT), Public Sans, Poppins (OFL), DejaVu Sans
 //   LICENSE.electron.txt, LICENSES.chromium.html  aus node_modules/electron/dist
 //   ffmpeg/                     GPL- und weitere Texte des mitgelieferten ffmpeg + Quelltextangebot
 import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -32,6 +32,8 @@ export function build() {
     `Third-party notices for LZ Loops\n${'='.repeat(32)}\n\nffmpeg: folder ffmpeg/ (GPLv3, source offer in ffmpeg/SOURCE.txt).`,
     NOISE,
     `Public Sans (web/fonts/)\nhttps://github.com/uswds/public-sans\n\n${readFileSync(join(ROOT, 'web', 'fonts', 'OFL.txt'), 'utf8').trim()}`,
+    `Poppins Bold (web/fonts/Poppins-Bold.ttf)\nhttps://github.com/itfoundry/Poppins\n\n${readFileSync(join(ROOT, 'web', 'fonts', 'Poppins-OFL.txt'), 'utf8').trim()}`,
+    `DejaVu Sans Bold (web/fonts/DejaVuSans-Bold.ttf)\nhttps://dejavu-fonts.github.io/\n\n${readFileSync(join(ROOT, 'web', 'fonts', 'DejaVu-LICENSE.txt'), 'utf8').trim()}`,
   ];
   writeFileSync(join(OUT, 'THIRD-PARTY-NOTICES.txt'), `${parts.join(`\n\n${'-'.repeat(78)}\n`)}\n`);
   cpSync(join(ROOT, 'LICENSE'), join(OUT, 'LICENSE.txt'));
