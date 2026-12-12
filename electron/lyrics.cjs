@@ -270,18 +270,33 @@ function createLyrics({ dataDir = process.env.LZ_LOOPS_LYRICS_DATA || defaultDat
     const tess = which('tesseract');
     if (!tess) throw new UserError('Texterkennung braucht Tesseract (Mac: brew install tesseract tesseract-lang). Tipp: Liedtext stattdessen als Text einfügen.');
     const fd = fs.mkdtempSync(path.join(work, 'ocr-'));
-    job.progress = 'Bilder aus dem Video holen …';
-    const r = await run(ffmpeg, ['-loglevel', 'error', '-i', file, '-vf', "fps=2,scale=1280:-1,format=gray,lut=c0='if(gt(val,170),0,255)'", path.join(fd, '%05d.png')]);
-    if (r.code !== 0) throw new Error('ffmpeg: ' + r.err.slice(-400));
-    const frames = fs.readdirSync(fd).filter((f) => f.endsWith('.png')).sort();
-    const texts = [];
-    for (let i = 0; i < frames.length; i++) {
-      if (i % 5 === 0) job.progress = `Texterkennung ${i}/${frames.length}`;
-      const o = await run(tess, [path.join(fd, frames[i]), 'stdout', '-l', lang.replace(/[^\w+]/g, '') || 'eng', '--psm', '6'], { timeout: 60000 });
-      texts.push(o.code === 0 ? o.out : '');
+    const extract = (exe, decoder = []) => run(exe, [
+      '-loglevel', 'error', '-y', ...decoder, '-i', file, '-an',
+      '-vf', "fps=2,scale=1280:-1,format=gray,lut=c0='if(gt(val,170),0,255)'", path.join(fd, '%05d.png'),
+    ]);
+    try {
+      job.progress = 'Bilder aus dem Video holen …';
+      let r = await extract(ffmpeg);
+      if (r.code !== 0 && /\bav1\b/i.test(r.err)) {
+        const system = which('ffmpeg');
+        job.progress = 'AV1 mit dem System-ffmpeg lesen …';
+        if (system) r = await extract(system, ['-c:v', 'libdav1d']);
+        if (r.code !== 0) throw new UserError('AV1 konnte nicht gelesen werden. Bitte ein H.264-Video laden oder ffmpeg mit libdav1d installieren.');
+      }
+      if (r.code !== 0) throw new Error('ffmpeg: ' + r.err.slice(-400));
+      const frames = fs.readdirSync(fd).filter(f => f.endsWith('.png')).sort();
+      if (!frames.length) throw new UserError('Im Video wurden keine Bilder gefunden.');
+      const texts = [];
+      for (let i = 0; i < frames.length; i++) {
+        if (i % 5 === 0) job.progress = `Texterkennung ${i}/${frames.length}`;
+        const o = await run(tess, [path.join(fd, frames[i]), 'stdout', '-l', lang.replace(/[^\w+]/g, '') || 'eng', '--psm', '6'], { timeout: 60000 });
+        if (o.code !== 0) throw new UserError('Tesseract: ' + o.err.slice(-400));
+        texts.push(o.out);
+      }
+      return (await core()).mergeOcr(texts, 2);
+    } finally {
+      fs.rmSync(fd, { recursive: true, force: true });
     }
-    fs.rmSync(fd, { recursive: true, force: true });
-    return (await core()).mergeOcr(texts, 2);
   }
 
   async function fromYoutube(job, url, lang = 'de,en') {
@@ -304,9 +319,9 @@ function createLyrics({ dataDir = process.env.LZ_LOOPS_LYRICS_DATA || defaultDat
       }
     }
     job.progress = 'Keine Untertitel – Video wird für die Texterkennung geladen …';
-    const r2 = await run(y[0], [...base, '-f', 'bv*[height<=720]/b', '-o', path.join(wd, 'video.%(ext)s'), url]);
-    const vid = fs.readdirSync(wd).find((f) => f.startsWith('video.'));
-    if (!vid) throw new UserError('YouTube: keine Untertitel gefunden und Video nicht ladbar. ' + ytErr(r2.code ? r2 : r));
+    const r2 = await run(y[0], [...base, '-f', 'bv*[height<=720][vcodec^=avc]/bv*[height<=720][vcodec^=vp9]/b[vcodec^=avc]/bv*[height<=720]/b', '-o', path.join(wd, 'video.%(ext)s'), url]);
+    const vid = fs.readdirSync(wd).find((f) => /^video\.(mp4|webm|mkv|mov)$/i.test(f));
+    if (r2.code !== 0 || !vid) throw new UserError('YouTube: keine Untertitel gefunden und Video nicht ladbar. ' + ytErr(r2.code ? r2 : r));
     return { lines: await ocrVideo(job, path.join(wd, vid)), source: 'ocr' };
   }
 
