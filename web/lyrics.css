@@ -123,3 +123,9 @@ body.lyrics { --tl-h: 300px; }
   .ly-flaeche { min-height: 300px; }
   .ly-keys { display: none; }
 }
+#timing-results {max-height:24vh;overflow:auto;padding:0;list-style:none}
+#timing-results button {display:block;text-align:left;width:100%;margin-bottom:4px;height:auto;padding:5px 9px}
+#timing-results .review {border-color:var(--warn)}
+#live-meter {width:100%;accent-color:var(--accent)}
+#live-text {background:#080a10;color:white;padding:22px;border-radius:12px;min-height:110px;text-align:center;font-size:1.55rem;font-weight:650}
+#dTiming .zeile,#dLive .dialog-aktionen {flex-wrap:wrap}

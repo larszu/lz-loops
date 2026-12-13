@@ -40,7 +40,8 @@ export function defaultState() {
 
 const B64 = { '+': '-', '/': '_' };
 export function encodeCode(state) {
-  const json = JSON.stringify(state);
+  const {artId, ...shareable} = state;
+  const json = JSON.stringify(shareable);
   const bytes = new TextEncoder().encode(json);
   let bin = '';
   bytes.forEach((b) => { bin += String.fromCharCode(b); });
@@ -81,6 +82,7 @@ export function sanitize(raw) {
   s.seed = clampInt(s.seed, 0, 999, d.seed);
   // Eigenes Bild/Video steckt nicht im Code (nur auf diesem Rechner), daher fällt die Quelle beim Weitergeben auf den Look zurück
   s.source = s.source === 'media' ? 'media' : 'look';
+  s.drift=Math.max(0,Math.min(1,Number(raw.drift)||0));
   s.cam = sanitizeCam(raw.cam);
   return s;
 }
