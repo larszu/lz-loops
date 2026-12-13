@@ -81,7 +81,7 @@ export const isLrc = (text) => /^\[\d+:\d+/m.test(String(text));
 
 /** Text, LRC, SRT oder VTT erkennen und lesen → {lines, source} */
 export function readText(text, fileName = '') {
-  if (/\.(srt|vtt)$/i.test(fileName) || /^\s*(WEBVTT|\d+\s*\n\d+:\d\d:\d\d[.,]\d+\s*-->)/.test(text)) return { lines: parseSubs(text, !/\.srt$/i.test(fileName)), source: 'subs' };
+  if (/\.(srt|vtt)$/i.test(fileName) || /^\s*(WEBVTT|\d+\s*\n\d+:\d\d:\d\d[.,]\d+\s*-->)/.test(text)) return { lines: parseSubs(text, /\.vtt$/i.test(fileName) || /^\s*WEBVTT/.test(text)), source: 'subs' };
   if (isLrc(text)) return { lines: parseLrc(text), source: 'lrc' };
   return { lines: String(text).split(/\r?\n/).map((t) => ({ text: t, start: null, end: null })), source: 'text' };
 }

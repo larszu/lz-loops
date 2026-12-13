@@ -12,10 +12,21 @@ const FFMPEG = { mac: 'vendor/ffmpeg/darwin-arm64', win: 'vendor/ffmpeg/win32-x6
 const resources = (os) => [
   { from: FFMPEG[os], to: 'ffmpeg', filter: ['ffmpeg', 'ffmpeg.exe', 'BUILD-INFO.txt'] },
   { from: 'vendor/legal', to: 'legal' },
+  ...(os==='mac' && existsSync('vendor/bin/lz-deck-out') ? [{from:'vendor/bin/lz-deck-out',to:'bin/lz-deck-out'},{from:'licenses/decklink-sdk-headers.txt',to:'legal/decklink-sdk-headers.txt'}] : []),
 ];
 
 function afterPack(ctx) {
   const res = ctx.electronPlatformName === 'darwin' ? path.join(ctx.appOutDir, `${ctx.packager.appInfo.productFilename}.app`, 'Contents', 'Resources') : path.join(ctx.appOutDir, 'resources');
+  // Unabhängig vom Electron-Prozess per Node/stdio startbar, auch ohne geöffnetes Studio.
+  const { cpSync, writeFileSync, mkdirSync } = require('node:fs');
+  const mcp = path.join(res, 'lz-mcp');
+  mkdirSync(mcp, {recursive:true});
+  writeFileSync(path.join(mcp, 'package.json'), JSON.stringify({type:'module'}));
+  for (const f of ['mcp/server.mjs','electron/lyrics.cjs','electron/speech.cjs','electron/images.cjs',
+      'web/song.mjs','web/timing.mjs','web/lyrics-core.mjs','web/state.js','web/looks.js','web/displaycam.js',
+      'node_modules/@modelcontextprotocol/core','node_modules/@modelcontextprotocol/server','node_modules/zod']) {
+    cpSync(path.join(__dirname,f),path.join(mcp,f),{recursive:true});
+  }
   const exe = ctx.electronPlatformName === 'win32' ? 'ffmpeg.exe' : 'ffmpeg';
   for (const f of [path.join('ffmpeg', exe), path.join('legal', 'LICENSE.txt'), path.join('legal', 'THIRD-PARTY-NOTICES.txt'), path.join('legal', 'LICENSES.chromium.html'), path.join('legal', 'LICENSE.electron.txt'), path.join('legal', 'ffmpeg', 'GPL-3.0.txt'), path.join('legal', 'ffmpeg', 'SOURCE.txt')]) {
     if (!existsSync(path.join(res, f))) throw new Error(`${f} fehlt im Paket – zuerst node scripts/ffmpeg-fetch.mjs <ziel> und node scripts/notices.mjs`);

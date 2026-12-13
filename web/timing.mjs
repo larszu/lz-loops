@@ -1,3 +1,4 @@
+import { singPhrases, sections } from './song.mjs';
 import { similar } from './lyrics-core.mjs';
 
 export const key = (text) =>
@@ -14,7 +15,10 @@ export function wordsOf(parts) {
     const length = (part.end - part.start) / tokens.length;
     tokens.forEach((token, i) => {
       const end = part.start + length * (i + 1);
-      const start = Math.max(part.start + i * length, !words.length || length > 5 ? end - 0.6 : 0);
+      const start = Math.max(
+        part.start + i * length,
+        (!words.length && part.start === 0) || length > 5 ? end - 0.6 : 0,
+      );
       if (!key(token)) {
         if (words.length) words.at(-1).text += token;
         return;
@@ -28,7 +32,8 @@ export function wordsOf(parts) {
 function match(reference, words) {
   const n = reference.length,
     m = words.length;
-  if ((n + 1) * (m + 1) > 16000000) throw Error('Zu viel Text für den Abgleich. Bitte einzelne Songs verwenden.');
+  if ((n + 1) * (m + 1) > 16000000)
+    throw Error('Zu viel Text für den Abgleich. Bitte einzelne Songs verwenden.');
   const direction = new Uint8Array((n + 1) * (m + 1));
   let prev = new Int32Array(m + 1),
     next = new Int32Array(m + 1);
@@ -82,7 +87,7 @@ function phrases(words, max) {
 export function timeLines(
   parts,
   lines = [],
-  { lead = 0.12, tail = 0.28, max = 32, fps = 25, duration = Infinity } = {},
+  { lead = 0.12, tail = 0.28, max = 32, fps = 25, duration = Infinity, sing = false } = {},
 ) {
   const words = wordsOf(parts);
   if (!words.length) throw Error('Keine Wörter erkannt. Sprache und Audiospur prüfen.');
@@ -95,7 +100,9 @@ export function timeLines(
           .filter(Boolean)
           .map((key) => ({ key })),
       }))
-    : phrases(words, max);
+    : sing
+      ? singPhrases(words, max)
+      : phrases(words, max);
   if (lines.length) {
     match(
       result.flatMap((r) => r.items),
@@ -138,10 +145,14 @@ export function timeLines(
       text: row.text,
       start,
       end: Math.min(duration, frame(Math.max(start + 0.36, row.end + tail))),
-      review: row.score < 0.55,
+      review: !!row.review || row.score < 0.55,
     });
   }
-  return out;
+  if (!sing) return out;
+  for (let i = 1; i < out.length; i++) {
+    if (out[i].start - out[i - 1].end < 0.7) out[i - 1].end = out[i].start;
+  }
+  return sections(out);
 }
 export function joinLive(previous, next) {
   const a = previous.trim().split(/\s+/),

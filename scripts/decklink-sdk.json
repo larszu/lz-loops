@@ -1,0 +1,215 @@
+{
+  "_doc": "DeckLink SDK include files (OBS Studio copy), git blob hashes. scripts/decklink-sdk-fetch.mjs",
+  "repo": "obsproject/obs-studio",
+  "commit": "a93fae1cce4823b8cfce6dcc4c5105b112806617",
+  "dirs": {
+    "Mac": "plugins/decklink/mac/decklink-sdk"
+  },
+  "files": [
+    {
+      "os": "Mac",
+      "name": "DeckLinkAPI.h",
+      "sha": "f874e1e0782d2632a65f9d29c0238bb255e4ce94"
+    },
+    {
+      "os": "Mac",
+      "name": "DeckLinkAPIConfiguration.h",
+      "sha": "d96872727eb4f3007f0c9d52dfdd615ac4146798"
+    },
+    {
+      "os": "Mac",
+      "name": "DeckLinkAPIConfiguration_v10_11.h",
+      "sha": "a50a4e402b7588a69cfdc0b9573508ebe680faf0"
+    },
+    {
+      "os": "Mac",
+      "name": "DeckLinkAPIConfiguration_v10_2.h",
+      "sha": "2c989a06949c8f9db0608ce2fc32209e37ae616d"
+    },
+    {
+      "os": "Mac",
+      "name": "DeckLinkAPIConfiguration_v10_4.h",
+      "sha": "21e02ee353934f19b228907ef23c6714d29c2f9e"
+    },
+    {
+      "os": "Mac",
+      "name": "DeckLinkAPIConfiguration_v10_5.h",
+      "sha": "0808367d5b1aacf7370e7e069c19153647dfcaf5"
+    },
+    {
+      "os": "Mac",
+      "name": "DeckLinkAPIConfiguration_v10_9.h",
+      "sha": "e49a3ee3bb63b45c6efc95dc549bec39c6b42232"
+    },
+    {
+      "os": "Mac",
+      "name": "DeckLinkAPIDeckControl.h",
+      "sha": "a81fd1f3f67b7188eb186e0aeef392d29e3f6134"
+    },
+    {
+      "os": "Mac",
+      "name": "DeckLinkAPIDiscovery.h",
+      "sha": "c323d474753d09553f4620613f97a314951e277d"
+    },
+    {
+      "os": "Mac",
+      "name": "DeckLinkAPIDispatch.cpp",
+      "sha": "afce428f5f28658ba3bb7eab2690b0687c8f5630"
+    },
+    {
+      "os": "Mac",
+      "name": "DeckLinkAPIDispatch_v10_11.cpp",
+      "sha": "f5b528ff6e78629c55578165b681d60bc0f0195d"
+    },
+    {
+      "os": "Mac",
+      "name": "DeckLinkAPIDispatch_v10_8.cpp",
+      "sha": "c412a107ec6cb64f3e8325ffa2d0c69ae772b37f"
+    },
+    {
+      "os": "Mac",
+      "name": "DeckLinkAPIDispatch_v7_6.cpp",
+      "sha": "ba918b061e0a7744138d7518ba7c126ba1ab82b2"
+    },
+    {
+      "os": "Mac",
+      "name": "DeckLinkAPIDispatch_v8_0.cpp",
+      "sha": "3791bf48d1efbfe8d8ee0656ef106c6a0ebd21a3"
+    },
+    {
+      "os": "Mac",
+      "name": "DeckLinkAPIModes.h",
+      "sha": "46416891c4f5e332bd8961f7c8192204a7d68bb3"
+    },
+    {
+      "os": "Mac",
+      "name": "DeckLinkAPIStreaming.h",
+      "sha": "9343bcf0770b02202dcd4be5cc2fb7efeccc95eb"
+    },
+    {
+      "os": "Mac",
+      "name": "DeckLinkAPIStreaming_v10_11.h",
+      "sha": "3ef8dd786c4da8556c0e62370314e15bc29b079b"
+    },
+    {
+      "os": "Mac",
+      "name": "DeckLinkAPITypes.h",
+      "sha": "285738e65f2280ca85e1fac2a625e69afbb956ba"
+    },
+    {
+      "os": "Mac",
+      "name": "DeckLinkAPIVersion.h",
+      "sha": "6187cc7b2c1525d85a76490b9dd11a71f7ee064f"
+    },
+    {
+      "os": "Mac",
+      "name": "DeckLinkAPIVideoEncoderInput_v10_11.h",
+      "sha": "80921c2d952cadff7feb8dd3a1c13dfa6742d48b"
+    },
+    {
+      "os": "Mac",
+      "name": "DeckLinkAPIVideoInput_v10_11.h",
+      "sha": "b8268ddd4cc4158c9bb32c3e54a262f7dfd7e218"
+    },
+    {
+      "os": "Mac",
+      "name": "DeckLinkAPIVideoInput_v11_4.h",
+      "sha": "e7bba7832b518b4dd698f0e6bfd38ade8dc7e3a3"
+    },
+    {
+      "os": "Mac",
+      "name": "DeckLinkAPIVideoInput_v11_5_1.h",
+      "sha": "cd031bd4bf02e09b2cafbb6c74fc281aef7f3d32"
+    },
+    {
+      "os": "Mac",
+      "name": "DeckLinkAPIVideoOutput_v10_11.h",
+      "sha": "41db8d56c49aec282b22add54382e6d25eb65dd2"
+    },
+    {
+      "os": "Mac",
+      "name": "DeckLinkAPIVideoOutput_v11_4.h",
+      "sha": "6ce584dd18929511ae66012d1a04606cd8476dd5"
+    },
+    {
+      "os": "Mac",
+      "name": "DeckLinkAPI_v10_11.h",
+      "sha": "70a372e5b92d09fbe0e4ec286a1b551ef15b2bd6"
+    },
+    {
+      "os": "Mac",
+      "name": "DeckLinkAPI_v10_2.h",
+      "sha": "e5c95e476cd09666d6c2a86b766345353aaea5f4"
+    },
+    {
+      "os": "Mac",
+      "name": "DeckLinkAPI_v10_4.h",
+      "sha": "7e5019ca2b05a04eb4bc8f983dc709a09ca78d41"
+    },
+    {
+      "os": "Mac",
+      "name": "DeckLinkAPI_v10_5.h",
+      "sha": "4439daef7b024e1fc5027431d4da4b18a2f1ccfb"
+    },
+    {
+      "os": "Mac",
+      "name": "DeckLinkAPI_v10_6.h",
+      "sha": "7f78e53e6d13268d0d8acea17707129c10505405"
+    },
+    {
+      "os": "Mac",
+      "name": "DeckLinkAPI_v10_9.h",
+      "sha": "aec8c7c2018646cb5895821c4fc0129c0ac3f304"
+    },
+    {
+      "os": "Mac",
+      "name": "DeckLinkAPI_v11_5.h",
+      "sha": "01b74fa9f3947ccd5bb0669b6f43daeba5872278"
+    },
+    {
+      "os": "Mac",
+      "name": "DeckLinkAPI_v11_5_1.h",
+      "sha": "71ca171f6f6b86ee2f597d1c9ecefe4bd13d7637"
+    },
+    {
+      "os": "Mac",
+      "name": "DeckLinkAPI_v7_1.h",
+      "sha": "8e38f07e785362ba2283601eaedff16e82f6156d"
+    },
+    {
+      "os": "Mac",
+      "name": "DeckLinkAPI_v7_3.h",
+      "sha": "a0232b3765b1a024019ec220eb97f6f055b13dd8"
+    },
+    {
+      "os": "Mac",
+      "name": "DeckLinkAPI_v7_6.h",
+      "sha": "45505c4667eeb5f66ab971db29e98ab66452f253"
+    },
+    {
+      "os": "Mac",
+      "name": "DeckLinkAPI_v7_9.h",
+      "sha": "c882f61863cb5f2f8b77cc391ecba3da8f75c044"
+    },
+    {
+      "os": "Mac",
+      "name": "DeckLinkAPI_v8_0.h",
+      "sha": "ea061834f5ac64cfab96d743964abf4b3a00c591"
+    },
+    {
+      "os": "Mac",
+      "name": "DeckLinkAPI_v8_1.h",
+      "sha": "0eea69532dc7b1de556114484caf5fb711c405b8"
+    },
+    {
+      "os": "Mac",
+      "name": "DeckLinkAPI_v9_2.h",
+      "sha": "22630b9567dfcf70688cee278ba352f135d8736f"
+    },
+    {
+      "os": "Mac",
+      "name": "DeckLinkAPI_v9_9.h",
+      "sha": "751cc7380060943c2a5bf0497c2e4c71a81b95ef"
+    }
+  ]
+}

@@ -512,6 +512,9 @@ function createLyrics({ dataDir = process.env.LZ_LOOPS_LYRICS_DATA || defaultDat
       tesseract: which('tesseract') && version(which('tesseract')),
       speech: !!(speech.tools(which).model && speech.tools(which).cli),
       data: dataDir,
+      mcp: {command: which('node') || 'node', args: [path.join(
+        process.resourcesPath && __dirname.includes('app.asar') ? path.join(process.resourcesPath,'lz-mcp') : path.resolve(__dirname,'..'),
+        'mcp','server.mjs')], env: {LZ_LOOPS_LYRICS_DATA: dataDir}},
     };
   }
 
@@ -573,7 +576,7 @@ function createLyrics({ dataDir = process.env.LZ_LOOPS_LYRICS_DATA || defaultDat
         const pcm = await readBody(req,320000);
         const controller = new AbortController();
         res.on('close',()=>controller.abort());
-        return send(res,200,await speech.transcribe({which,ffmpeg,work,pcm,lang:q('lang'),signal:controller.signal}));
+        return send(res,200,await speech.transcribe({which,ffmpeg,work,pcm,lang:q('lang'),accurate:q('quality')==='accurate',signal:controller.signal}));
       }
       if (p === '/upload') {
         const d = path.join(work, 'uploads'); fs.mkdirSync(d, { recursive: true });
@@ -655,4 +658,4 @@ function createLyrics({ dataDir = process.env.LZ_LOOPS_LYRICS_DATA || defaultDat
   return { handle, close, dirs: DIRS, LCODECS };
 }
 
-module.exports = { createLyrics, LCODECS, zipFolder, crc32, fontFamilies, safe, defaultDataDir };
+module.exports = { which, createLyrics, LCODECS, zipFolder, crc32, fontFamilies, safe, defaultDataDir };

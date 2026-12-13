@@ -1,10 +1,29 @@
-<!doctype html><html lang="de"><head><meta charset="utf-8"><title>LZ Loops · Untertitel</title>
-<style>body{margin:0;background:#000;color:white;display:grid;align-items:end;justify-items:center;height:100dvh;font:600 clamp(18px,4vw,9vh)/1.2 system-ui;cursor:none}div{width:90vw;text-align:center;margin-bottom:8vh;text-wrap:balance;overflow-wrap:anywhere}</style></head>
-<body><div aria-live="polite"></div><script type="module">
+<!doctype html><html lang="de"><head><meta charset="utf-8"><title>LZ Loops · Text</title>
+<style>body{margin:0;background:#000;overflow:hidden;cursor:none}canvas{display:block;width:100vw;height:100dvh;object-fit:contain}</style></head>
+<body><canvas width="1920" height="1080"></canvas><script type="module">
 const ch=new BroadcastChannel('lz-captions');
-const text=document.querySelector('div');
-let timer;
-ch.onmessage=({data})=>{clearTimeout(timer);text.textContent=data.text||'';timer=setTimeout(()=>text.textContent='',9000);};
+const role=new URLSearchParams(location.search).get('role');
+document.title='LZ Loops · '+(role==='key'?'Key':role==='fill'?'Fill':'Live-Text');
+const ctx=document.querySelector('canvas').getContext('2d');
+let timer,revision=0,seq;
+function blank(){revision++;ctx.clearRect(0,0,1920,1080);}
+ch.onmessage=({data})=>{
+ if(data.hello)return;
+ clearTimeout(timer);timer=setTimeout(blank,5000);
+ if(data.heartbeat){if(seq!==data.version)ch.postMessage({hello:true});return;}
+ seq=data.version;
+ if(!data.image||(role&&!data.pair)||(!role&&data.test)){blank();return;}
+ const id=++revision,img=new Image();
+ img.onload=()=>{
+   if(id!==revision)return;
+   ctx.clearRect(0,0,1920,1080);ctx.drawImage(img,0,0);
+   if(role==='key'){
+     ctx.globalCompositeOperation='source-in';ctx.fillStyle='#fff';ctx.fillRect(0,0,1920,1080);
+     ctx.globalCompositeOperation='source-over';
+   }
+ };
+ img.onerror=blank;img.src=data.image;
+};
 ch.postMessage({hello:true});
 ondblclick=()=>document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen();
 onkeydown=e=>{if(e.key==='Escape')window.close();};

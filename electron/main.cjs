@@ -55,9 +55,20 @@ function createWindow() {
   win.webContents.on('will-navigate', (e, url) => { if (!url.startsWith(base)) { e.preventDefault(); if (/^https?:/.test(url)) shell.openExternal(url); } });
   win.webContents.on('did-create-window', (child, {url}) => {
     if(url===base+'lyrics.html'){
-      child.webContents.setWindowOpenHandler(({url:target})=>target===base+'captions.html'
-        ? {action:'allow',overrideBrowserWindowOptions:{autoHideMenuBar:true,backgroundColor:'#000000'}}
-        : {action:'deny'});
+      child.webContents.setWindowOpenHandler(({url:target})=>{
+        if(target!==base+'captions.html'&&!target.startsWith(base+'captions.html?'))return {action:'deny'};
+        const id=new URL(target).searchParams.get('display');
+        const display=screen.getAllDisplays().find(d=>String(d.id)===id);
+        if(id&&!display)return {action:'deny'};
+        return {action:'allow',overrideBrowserWindowOptions:{
+          ...(display?{...display.bounds,frame:false,fullscreenable:false,alwaysOnTop:true,hasShadow:false,resizable:false}:{width:800,height:450}),
+          autoHideMenuBar:true,backgroundColor:'#000000',webPreferences:{backgroundThrottling:false,contextIsolation:true,sandbox:true}
+        }};
+      });
+      child.webContents.on('did-create-window',out=>{
+        out.webContents.on('before-input-event',(_,input)=>{if(input.key==='Escape'&&!out.isDestroyed())out.close();});
+        child.once('closed',()=>{if(!out.isDestroyed())out.close();});
+      });
       child.webContents.setBackgroundThrottling(false);
     }
     if (!url.startsWith(base + 'ausgabe.html')) return;

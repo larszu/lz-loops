@@ -1,3 +1,5 @@
+import { setLead, leadLabel } from './anticipation.mjs';
+import { trainRecording } from './listen.mjs';
 import { setupSpeech } from './speech.js';
 import { savedSource } from './create.js';
 // LZ Loops · Lyrics – Timeline-Editor für Songtexte als transparente Ebenen in Resolume.
@@ -83,14 +85,7 @@ $('#askInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.p
 const note = (title, text) => ask(title, { text, cancel: '' });
 
 // ======================================================================= Projekt
-const TEXT_STYLE = { font: 'Poppins', weight: '700', italic: false, size: 45, color: '#ffffff', opacity: 100,
-  stroke: 0, strokeColor: '#000000', shadow: false, shadowColor: '#000000', shadowBlur: 8, shadowX: 4, shadowY: 4,
-  box: false, boxColor: '#000000', boxOpacity: 60, boxPad: 25, boxRadius: 15,
-  x: 50, y: 50, align: 'center', maxWidth: 90, lineHeight: 1.15, letterSpacing: 0, textCase: 'none',
-  fadeIn: 0.1, fadeOut: 0.1 };
-const BG_STYLE = { bgType: 'color', color: '#000000', color2: '#3a1060', angle: 90, image: '', fit: 'cover', loop: '',
-  opacity: 100, fadeIn: 0.3, fadeOut: 0.3 };
-
+import { TEXT_STYLE, BG_STYLE, splitLine, songLayer } from './song.mjs';
 function newProject() {
   return { name: 'lyrics', width: 1920, height: 1080, fps: 25, tcRate: '25', startTc: '01:00:00:00', duration: 240,
     bpm: 0, beatOffset: 0, markers: [], fonts: [], queue: [], queueLayer: null, guides: [],
@@ -215,12 +210,17 @@ function renderClip(ctx, W, H, layer, clip, tt) {
   let text = clip.text || '';
   if (st.textCase === 'upper') text = text.toUpperCase(); else if (st.textCase === 'lower') text = text.toLowerCase();
   let size = st.size / 100 * H;
-  const maxW = st.maxWidth / 100 * W;
+  const room=st.align==='center'?2*Math.min(st.x,100-st.x):st.align==='left'?100-st.x:st.x;
+  const maxW = Math.max(1,Math.min(st.maxWidth,st.singleLine?Math.max(1,room):100)/100*W);
   let lines;
   for (let k = 0; k < 40; k++) {
     ctx.font = (st.italic ? 'italic ' : '') + st.weight + ' ' + size + 'px "' + st.font + '", sans-serif';
     ctx.letterSpacing = (st.letterSpacing * size / 100) + 'px';
-    lines = wrapLines(ctx, text, maxW);
+    lines = st.singleLine ? [text.replace(/\s*\n\s*/g,' ')] : wrapLines(ctx, text, maxW);
+    if(st.singleLine && ctx.measureText(lines[0]).width>maxW*1.001){
+      size*=maxW/ctx.measureText(lines[0]).width;
+      continue;
+    }
     const tooWide = Math.max(...lines.map((l) => ctx.measureText(l).width)) > maxW * 1.001;
     if ((!tooWide && lines.length * size * st.lineHeight <= H * 0.98) || size < 4) break;
     size *= 0.93;
@@ -251,7 +251,10 @@ function renderClip(ctx, W, H, layer, clip, tt) {
   if (st.shadow) { ctx.shadowColor = st.shadowColor; ctx.shadowBlur = st.shadowBlur / 100 * size;
     ctx.shadowOffsetX = st.shadowX / 100 * size; ctx.shadowOffsetY = st.shadowY / 100 * size; }
   ctx.drawImage(tmp, 0, 0);
+  const width=Math.max(...lines.map(line=>ctx.measureText(line).width));
+  const left=st.align==='center'?cx-width/2:st.align==='left'?cx:cx-width;
   ctx.restore();
+  return {left,right:left+width,top:cy-th/2,bottom:cy+th/2};
 }
 
 // ======================================================================= Vorschau
@@ -261,17 +264,27 @@ let pvBg = 'checker', pvBgImg = null;
 function sizePreview() {
   const box = $('#pvBox'), bw = box.clientWidth - 20, bh = box.clientHeight - 20;
   const s = Math.max(0.01, Math.min(bw / P.width, bh / P.height));
-  pv.width = Math.max(2, Math.round(P.width * s)); pv.height = Math.max(2, Math.round(P.height * s));
+  const ratio = Math.min(2, window.devicePixelRatio || 1);
+  pv.style.width = Math.round(P.width*s)+'px';
+  pv.style.height = Math.round(P.height*s)+'px';
+  pv.width = Math.max(2, Math.round(P.width*s*ratio)); pv.height = Math.max(2, Math.round(P.height*s*ratio));
   clipCache.clear();
 }
 function cachedClip(l, c) {
   const key = c.id + '|' + pv.width + '|' + JSON.stringify(styleOf(l, c)) + '|' + (c.text || '');
   let e = clipCache.get(c.id);
-  if (!e || e.key !== key) { const oc = new OffscreenCanvas(pv.width, pv.height); renderClip(oc.getContext('2d'), pv.width, pv.height, l, c); e = { key, oc }; clipCache.set(c.id, e); }
+  if (!e || e.key !== key) { const oc = new OffscreenCanvas(pv.width, pv.height); const bounds=renderClip(oc.getContext('2d'), pv.width, pv.height, l, c); e = { key, oc, bounds }; clipCache.set(c.id, e);
+    if(clipCache.size>12)clipCache.delete(clipCache.keys().next().value); }
   return e.oc;
 }
 const loopTmp = { oc: null };
 function drawPreview() {
+  if(playing && tab==='song' && !movingText && !drag && !document.activeElement?.matches('#insp textarea,#insp input,#insp select')){
+    const l=currentText(), active=l?.clips.find(c=>t>=c.start&&t<c.end);
+    if(active && active.id!==sel.clip && $('#songText')){
+      sel={layer:l.id,clip:active.id};renderInspector();
+    }
+  }
   const W = pv.width, H = pv.height;
   pctx.clearRect(0, 0, W, H);
   if (pvBg === 'checker') { const s = 12; for (let y = 0; y < H; y += s) for (let x = 0; x < W; x += s) { pctx.fillStyle = ((x + y) / s) % 2 ? '#2a2a2a' : '#3a3a3a'; pctx.fillRect(x, y, s, s); } }
@@ -421,7 +434,8 @@ function hit(x, y) {
 tlc.addEventListener('mousedown', (e) => {
   const r = tlc.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top, h = hit(x, y);
   if (h.zone === 'ruler') { seek(sOf(x)); drag = { type: 'seek' }; return; }
-  if (h.zone === 'clip') { dragSnap = JSON.stringify(P); sel.layer = h.l.id; sel.clip = h.c.id; tab = 'clip';
+  if (h.zone === 'clip') { dragSnap = JSON.stringify(P); sel.layer = h.l.id; sel.clip = h.c.id; tab = h.l.type==='text' && h.l.visible?'song':'clip';
+    if(tab==='song'&&!playing)seek(h.c.start+Math.min(.2,(h.c.end-h.c.start)/2));
     drag = { type: h.edge || 'move', c: h.c, l: h.l, x0: x, s0: h.c.start, e0: h.c.end }; changed(true); return; }
   if (h.zone === 'row') {
     if (e.detail >= 2) return createAt(h);
@@ -457,6 +471,8 @@ window.addEventListener('mouseup', () => {
   drag = null; dragSnap = null;
 });
 tlc.addEventListener('wheel', (e) => {
+  if(tab==='song'&&!e.ctrlKey&&!e.metaKey&&!e.shiftKey&&Math.abs(e.deltaY)>Math.abs(e.deltaX)
+      && $('#tlBody').scrollHeight>$('#tlBody').clientHeight)return;
   e.preventDefault();
   if (e.ctrlKey || e.metaKey) { const r = tlc.getBoundingClientRect(), x = e.clientX - r.left, s = sOf(x);
     pxs = clamp(pxs * (e.deltaY < 0 ? 1.15 : 1 / 1.15), 2, 600); scrollX = Math.max(0, s - x / pxs); $('#zoom').value = pxs; }
@@ -528,7 +544,7 @@ function updQueue() { const l = layerById(P.queueLayer); $('#queueInfo').textCon
 const FONT_FAMILIES = new Set(['Poppins', 'DejaVu Sans']);
 api('/fonts').then((list) => { for (const n of list) FONT_FAMILIES.add(n); fontDatalist(); }).catch(() => {});
 const TEXT_FIELDS = [
-  ['h', 'Schrift'], ['font', 'Schriftart', 'font'], ['weight', 'Stärke', 'select', ['300', '400', '500', '600', '700', '800', '900']], ['italic', 'Kursiv', 'check'],
+  ['h', 'Schrift'], ['singleLine','Einzeilig','check'], ['font', 'Schriftart', 'font'], ['weight', 'Stärke', 'select', ['300', '400', '500', '600', '700', '800', '900']], ['italic', 'Kursiv', 'check'],
   ['size', 'Größe (% Höhe)', 'range', 2, 100, 0.5], ['lineHeight', 'Zeilenabstand', 'range', 0.7, 2, 0.05], ['letterSpacing', 'Laufweite (%)', 'range', -10, 50, 1],
   ['textCase', 'Schreibweise', 'select', ['none', 'upper', 'lower'], ['normal', 'GROSS', 'klein']],
   ['color', 'Farbe', 'color'], ['opacity', 'Deckkraft %', 'range', 0, 100, 1],
@@ -659,10 +675,391 @@ const hint = (html, cls = 'hint') => { const p = document.createElement('p'); p.
 const button = (label, onclick, cls = 'btn') => { const b = document.createElement('button'); b.className = cls; b.textContent = label; b.onclick = onclick; return b; };
 const visibleFields = (defs, st) => defs.filter((d) => !d[6] || d[6].includes(st.bgType));
 
+let oneLineOnly = false;
+function focusSong(l, c, move = true) {
+  if (!l) return;
+  tab = 'song';
+  sel = { layer: l.id, clip: c?.id || null };
+  if (c && move) {
+    scrollX = Math.max(0, c.start - 1);
+    seek(c.start + Math.min(0.2, (c.end - c.start) / 2));
+  }
+  changed(true, false);
+  $('#inspector').scrollTop = 0;
+}
+function currentText() {
+  const layers = P.layers.filter((l) => l.type === 'text' && l.visible);
+  const selected = layers.find((l) => l.id === sel.layer);
+  return selected || layers.find((l) => l.clips.length) || layers[0];
+}
+$('#songEdit').onclick = () => {
+  const l = currentText();
+  if (!l) return toast('Zuerst eine sichtbare Text-Ebene anlegen.');
+  focusSong(
+    l,
+    l.clips.find((c) => t >= c.start && t < c.end) || l.clips.find((c) => c.id === sel.clip) || l.clips[0],
+  );
+};
+function applySongStyle(l, c, patch) {
+  if (oneLineOnly) {
+    c.style = { ...c.style, ...patch };
+  } else {
+    Object.assign(l.style, patch);
+    for (const other of l.clips) if (other.style) for (const k of Object.keys(patch)) delete other.style[k];
+  }
+}
+function songPanel(box) {
+  const l = currentText();
+  const clips = l ? [...l.clips].sort((a, b) => a.start - b.start) : [];
+  const c =
+    clips.find((item) => item.id === sel.clip) ||
+    clips.find((item) => t >= item.start && t < item.end) ||
+    clips[0];
+  if (!c) {
+    box.append(
+      hint('Lade einen Song und erstelle eine Zeile pro Gesangsphrase.'),
+      button('Audio laden', () => $('#bAudio').click()),
+      button('Audio-Timing', () => $('#bTiming').click(), 'btn primaer'),
+      button('Text importieren', () => $('#bImport').click()),
+    );
+    return;
+  }
+  sel = { layer: l.id, clip: c.id };
+  const idx = clips.indexOf(c),
+    st = styleOf(l, c);
+  const group = (...items) => {
+    const div = document.createElement('div');
+    div.className = 'song-row';
+    div.append(...items);
+    box.append(div);
+  };
+  const select = (label, items, value, fn) => {
+    const el = document.createElement('select');
+    el.setAttribute('aria-label', label);
+    for (const [v, title] of items) el.add(new Option(title, v));
+    el.value = value;
+    el.onchange = () => fn(el.value);
+    return el;
+  };
+  const change = (patch) => {
+    if (patch.singleLine && !st.singleLine && st.size > 20) patch.size = TEXT_STYLE.size;
+    commit();
+    applySongStyle(l, c, patch);
+    changed(true);
+  };
+  const prev = button('←', () => focusSong(l, clips[idx - 1])),
+    next = button('→', () => focusSong(l, clips[idx + 1]));
+  prev.disabled = !idx;
+  next.disabled = idx === clips.length - 1;
+  prev.title = 'Vorige Zeile';
+  next.title = 'Nächste Zeile';
+  const jump = select(
+    'Songzeile',
+    clips.map((v, i) => [
+      i,
+      i + 1 + ' · ' + (v.review ? 'Prüfen · ' : '') + (v.section || '') + '  ' + v.text,
+    ]),
+    idx,
+    (i) => focusSong(l, clips[i]),
+  );
+  group(prev, jump, next);
+  const nav = document.createElement('div');
+  nav.className = 'song-parts';
+  for (const [i, v] of clips.entries()) {
+    if (i && v.section === clips[i - 1].section && (v.section || i % 4)) continue;
+    const b = button(v.section || 'Teil ' + (Math.floor(i / 4) + 1), () => focusSong(l, v), 'btn');
+    b.title = v.start.toFixed(2) + ' s';
+    b.dataset.start = v.start;
+    if (i <= idx) nav.querySelector('.active')?.classList.remove('active');
+    if (i <= idx) b.classList.add('active');
+    nav.append(b);
+  }
+  box.append(nav);
+  const control=document.createElement('label');
+  control.className='ly-lead';
+  const lead=document.createElement('input'),readout=document.createElement('output');
+  lead.type='range';lead.id='song-lead';lead.min=Math.min(0,l.leadMs||0);lead.max=4000;lead.step=20;lead.value=l.leadMs||0;
+  lead.setAttribute('aria-label','Textvorlauf für die ganze Spur');
+  readout.textContent=leadLabel(+lead.value);
+  control.append('Vorlauf · ganze Spur',readout,lead);
+  let adjusting=false;
+  lead.oninput=()=>{
+    if(!adjusting)commit();
+    adjusting=true;
+    setLead(l,+lead.value,P.fps);
+    readout.textContent=leadLabel(l.leadMs);
+    drawTimeline();drawPreview();persist();
+  };
+  lead.onchange=()=>{adjusting=false;};
+  control.ondblclick=()=>{lead.value=0;lead.oninput();lead.onchange();};
+  box.append(control);
+  const active = nav.querySelector('.active');
+  if (active) nav.scrollLeft = Math.max(0, active.offsetLeft - 30);
+  const edit = document.createElement('textarea');
+  edit.id = 'songText';
+  edit.rows = 2;
+  edit.value = c.text;
+  edit.setAttribute('aria-label', 'Gesungener Text');
+  let dirty = false;
+  edit.oninput = () => {
+    if (!dirty) commit();
+    dirty = true;
+    c.text = edit.value;
+    drawPreview();
+    drawTimeline();
+    persist();
+    jump.selectedOptions[0].textContent = idx + 1 + ' · ' + c.text;
+  };
+  box.append(edit);
+  const split = () => {
+    const pair = splitLine(c, edit.selectionStart, P.fps, uid());
+    if (!pair) return toast('Cursor zwischen zwei Wörter setzen.');
+    commit();
+    l.clips.splice(l.clips.indexOf(c), 1, ...pair);
+    persist();
+    focusSong(l, pair[1]);
+    $('#songText').focus();
+    $('#songText').setSelectionRange(0, 0);
+  };
+  const merge = () => {
+    const before = clips[idx - 1];
+    if (!before) return;
+    const pos = before.text.length;
+    commit();
+    before.text = before.text.trimEnd() + ' ' + c.text.trimStart();
+    before.end = Math.max(before.end, c.end);
+    before.fadeOut = c.fadeOut;
+    l.clips.splice(l.clips.indexOf(c), 1);
+    persist();
+    focusSong(l, before);
+    $('#songText').focus();
+    $('#songText').setSelectionRange(pos, pos);
+  };
+  edit.onkeydown = (e) => {
+    if (e.isComposing) return;
+    if (e.key === 'Enter' && (st.singleLine || e.altKey)) {
+      e.preventDefault();
+      split();
+    }
+    if (e.key === 'Backspace' && !edit.selectionStart && !edit.selectionEnd && idx) {
+      e.preventDefault();
+      merge();
+    }
+  };
+  const join = button('Mit voriger verbinden', merge);
+  join.disabled = !idx;
+  group(button('Teilen', split), join);
+  group(
+    select(
+      'Format anwenden auf',
+      [
+        ['all', 'Ganze Spur'],
+        ['one', 'Nur diese Zeile'],
+      ],
+      oneLineOnly ? 'one' : 'all',
+      (v) => {
+        oneLineOnly = v === 'one';
+        renderInspector();
+      },
+    ),
+    select(
+      'Zeilenumbruch',
+      [
+        ['on', 'Einzeilig'],
+        ['off', 'Umbruch'],
+      ],
+      st.singleLine ? 'on' : 'off',
+      (v) => change({ singleLine: v === 'on' }),
+    ),
+  );
+  const fonts = [
+    ...new Set([
+      st.font,
+      'Arial',
+      'Helvetica Neue',
+      'Georgia',
+      'Verdana',
+      ...FONT_FAMILIES,
+      ...P.fonts.map((f) => f.family),
+    ]),
+  ];
+  const font = select(
+    'Schriftart',
+    fonts.map((f) => [f, f]),
+    st.font,
+    (v) => change({ font: v }),
+  );
+  for (const opt of font.options) opt.style.fontFamily = opt.value;
+  const color = document.createElement('input');
+  color.type = 'color';
+  color.value = st.color;
+  color.setAttribute('aria-label', 'Textfarbe');
+  const live = (el, patch) => {
+    let started = false;
+    el.oninput = () => {
+      if (!started) commit();
+      started = true;
+      applySongStyle(l, c, patch());
+      drawPreview();
+      persist();
+    };
+    el.onchange = () => {
+      if (!started) commit();
+      applySongStyle(l, c, patch());
+      changed(true);
+    };
+  };
+  live(color, () => ({ color: color.value }));
+  group(
+    font,
+    button('+ Schrift', () => pickFont((f) => change({ font: f }))),
+    color,
+  );
+  const toggle = (label, yes, patch) => {
+    const b = button(label, () => change(patch));
+    b.setAttribute('aria-pressed', String(!!yes));
+    return b;
+  };
+  const size = document.createElement('input');
+  size.type = 'range';
+  size.min = 2;
+  size.max = Math.max(20, st.size);
+  size.step = 0.25;
+  size.value = st.size;
+  size.setAttribute('aria-label', 'Schriftgröße');
+  const amount = document.createElement('span');
+  amount.textContent = st.size + ' %';
+  live(size, () => {
+    amount.textContent = size.value + ' %';
+    return { size: +size.value };
+  });
+  group('Größe', size, amount);
+  group(
+    toggle('Fett', +st.weight >= 700, { weight: +st.weight >= 700 ? '400' : '700' }),
+    toggle('Kursiv', st.italic, { italic: !st.italic }),
+    toggle('Schatten', st.shadow, { shadow: !st.shadow }),
+    toggle('Box', st.box, { box: !st.box }),
+  );
+  group(
+    ...[
+      ['Oben', 16],
+      ['Mitte', 50],
+      ['Unten', 84],
+    ].map(([label, y]) => button(label, () => change({ x: 50, y, align: 'center' }))),
+  );
+  box.append(
+    hint(
+      'Text direkt im Bild ziehen. Enter teilt am Cursor, Rücktaste am Zeilenanfang verbindet. Die Größe passt sich der verfügbaren Breite an.',
+    ),
+  );
+  const section = document.createElement('input');
+  section.type = 'text';
+  section.value = c.section || '';
+  section.placeholder = 'z. B. Strophe 1';
+  section.setAttribute('aria-label', 'Abschnitt');
+  section.onchange = () => {
+    commit();
+    const old = c.section;
+    for (let i = idx; i < clips.length && clips[i].section === old; i++)
+      clips[i].section = section.value.trim();
+    changed(true);
+  };
+  const part = row('Abschnitt ab hier');
+  part.append(section);
+  box.append(part);
+  group(
+    button('Timing ändern', () => {
+      tab = 'clip';
+      renderInspector();
+    }),
+    button('Mehr Format', () => {
+      tab = oneLineOnly ? 'clip' : 'layer';
+      renderInspector();
+    }),
+  );
+}
+
+let movingText = null;
+function targetText(e) {
+  const rect = pv.getBoundingClientRect(),
+    x = ((e.clientX - rect.left) * pv.width) / rect.width,
+    y = ((e.clientY - rect.top) * pv.height) / rect.height;
+  for (const l of P.layers)
+    if (l.visible && l.type === 'text')
+      for (const c of [...l.clips].reverse()) {
+        const b = clipCache.get(c.id)?.bounds;
+        if (
+          t >= c.start &&
+          t < c.end &&
+          b &&
+          x >= b.left - 6 &&
+          x <= b.right + 6 &&
+          y >= b.top - 6 &&
+          y <= b.bottom + 6
+        )
+          return { l, c, b, rect };
+      }
+}
+pv.onpointerdown = (e) => {
+  if (e.button !== 0 || movingText) return;
+  const target = targetText(e);
+  if (!target) return;
+  if (playing) play();
+  const { l, c } = target;
+  focusSong(l, c, false);
+  movingText = { ...target, x: e.clientX, y: e.clientY, st: styleOf(l, c) };
+  pv.setPointerCapture(e.pointerId);
+  pv.style.cursor = 'grabbing';
+};
+pv.onpointermove = (e) => {
+  if (!movingText) {
+    pv.style.cursor = targetText(e) ? 'grab' : 'default';
+    return;
+  }
+  const { l, c, b, rect, st, x, y } = movingText;
+  if (!movingText.started) {
+    if (Math.hypot(e.clientX - x, e.clientY - y) < 3) return;
+    commit();
+    movingText.started = true;
+  }
+  const snap = (v) => (Math.abs(v - 50) < 1 ? 50 : v);
+  const dx = clamp(
+    snap(st.x + (100 * (e.clientX - x)) / rect.width) - st.x,
+    (-100 * b.left) / pv.width,
+    (100 * (pv.width - b.right)) / pv.width,
+  );
+  const dy = clamp(
+    snap(st.y + (100 * (e.clientY - y)) / rect.height) - st.y,
+    (-100 * b.top) / pv.height,
+    (100 * (pv.height - b.bottom)) / pv.height,
+  );
+  applySongStyle(l, c, { x: clamp(st.x + dx, 0, 100), y: clamp(st.y + dy, 0, 100) });
+  drawPreview();
+};
+pv.onlostpointercapture = () => {
+  const save = movingText?.started;
+  movingText = null;
+  pv.style.cursor = 'grab';
+  if (save) changed(true);
+};
+pv.ondblclick = () => {
+  const el = $('#songText');
+  if (el) {
+    el.focus();
+    el.select();
+  }
+};
+
 function renderInspector() {
+  const songMode=tab==='song';
+  if(document.body.classList.contains('song-mode')!==songMode){
+    document.body.classList.toggle('song-mode',songMode);
+    requestAnimationFrame(layout);
+  }
   document.querySelectorAll('#inspector nav button').forEach((b) => b.classList.toggle('aktiv', b.dataset.tab === tab));
   const box = $('#insp'); box.innerHTML = ''; fontDatalist();
   const set = (o, k, v, final) => { if (final) commit(); o[k] = v; if (k === 'width' || k === 'height') sizePreview(); changed(final || k === 'bgType'); };
+  if(tab==='song')return songPanel(box);
   if (tab === 'project') {
     box.append(textRow('Name', P.name, (v) => { set(P, 'name', v.trim() || 'lyrics', true); $('#pname').value = P.name; }));
     box.append(hint('<b>LED-Wand</b> – frei einstellbare Pixelgröße'));
@@ -828,8 +1225,9 @@ function openProjectData(data) {
   let np; try { np = typeof data === 'string' ? JSON.parse(data) : data; } catch { return note('Öffnen', 'Keine gültige Projektdatei.'); }
   if (!validProject(np)) return note('Öffnen', 'Keine gültige Projektdatei.');
   if (playing) play();
-  t = scrollX = 0;
+  t = scrollX = 0; oneLineOnly=false;
   commit(); P = np; sel = { layer: P.layers[0].id, clip: null }; lastTap = null; afterLoad(); layout();
+  if(currentText()?.clips.length)$('#songEdit').click();
   if (P.note) toast(P.note, 15000);
 }
 $('#bSave').onclick = () => saveProject();
@@ -857,7 +1255,21 @@ $('#fOpen').onchange = (e) => { const f = e.target.files[0]; if (!f) return; f.t
 
 // ---------------------------------------------------------------- Audio
 $('#bAudio').onclick = () => $('#fAudio').click();
-function unloadAudio() { if (audio.src) URL.revokeObjectURL(audio.src); audio.removeAttribute('src'); audio.load(); audioFile = null; audioName = ''; peaks = null; loadedAudioId = null; }
+let trained=null, trainingSource=null;
+async function reference(){
+  const blob=audioFile;
+  if(!blob)return null;
+  if(blob!==trainingSource){
+    trainingSource=blob;
+    trained=(async()=>{
+      const ctx=new OfflineAudioContext(1,1,16000);
+      const buf=await ctx.decodeAudioData(await blob.arrayBuffer());
+      return trainRecording(buf.getChannelData(0),buf.sampleRate,()=>audioFile!==blob);
+    })();
+  }
+  return trained;
+}
+function unloadAudio() { trained=trainingSource=null; if (audio.src) URL.revokeObjectURL(audio.src); audio.removeAttribute('src'); audio.load(); audioFile = null; audioName = ''; peaks = null; loadedAudioId = null; }
 $('#fAudio').onchange = async (e) => {
   const f = e.target.files[0]; e.target.value = ''; if (!f) return;
   const project = P;
@@ -953,6 +1365,8 @@ $('#iGo').onclick = async () => {
       let s0 = t; const dur = +$('#iDur').value || 2;
       for (const s of segs) { if (timed) newClip(l, s.start, s.end, s.text); else { newClip(l, s0, s0 + dur, s.text); s0 += dur; } }
       const end = Math.max(...l.clips.map((c) => c.end)); if (end > P.duration) P.duration = Math.ceil(end + 2);
+      sel={layer:l.id,clip:l.clips[0]?.id};tab='song';
+      if(l.clips.length)seek(l.clips[0].start+Math.min(.2,(l.clips[0].end-l.clips[0].start)/2));
       toast(segs.length + ' Clips angelegt', 4000);
     }
     dI.close(); changed(true);
@@ -1119,6 +1533,16 @@ $('#bSys').onclick = async () => {
       rowh(!!r.deno, 'Deno (YouTube-JavaScript)', r.deno, 'für YouTube nötig: <code>brew install deno</code>') +
       rowh(!!r.tesseract, 'Tesseract (Texterkennung)', r.tesseract, 'optional: <code>brew install tesseract tesseract-lang</code>') +
       rowh(true, 'Datenordner', r.data) + '</table>';
+    if(r.mcp){
+      const config=document.createElement('textarea');
+      config.readOnly=true;config.rows=5;config.setAttribute('aria-label','MCP-Konfiguration');
+      config.value=JSON.stringify({mcpServers:{'lz-loops':r.mcp}},null,2);
+      out.append(hint('<b>KI-Anbindung über MCP</b> · Node.js ab Version 22. Ein verbundener Client kann gespeicherte Songs lesen und Kopien anlegen.'),config,
+        button('MCP-Konfiguration kopieren',async()=>{
+          try{await navigator.clipboard.writeText(config.value);toast('Kopiert');}
+          catch{config.focus();config.select();}
+        }));
+    }
   } catch (e) { out.innerHTML = '<p class="melden fehler">' + esc(e.message) + '</p>'; }
 };
 $('#sysClose').onclick = () => $('#dSys').close();
@@ -1127,16 +1551,21 @@ window.addEventListener('beforeunload', () => { try { localStorage.setItem('lyri
 
 setupSpeech({
   project:()=>P, selected:()=>sel.layer, api, postJSON, runJob, seek,
+  renderClip,reference,position:()=>t,
+  saveLead:(mode,value)=>{P.liveLead={...P.liveLead,[mode]:value};persist();},
+  saveLines:lines=>{commit();P.liveLines=lines;persist();},
   pause:()=>{if(playing)play();},
-  apply:(rows,original)=>{
+  apply:(rows,original,sing,leadMs)=>{
     if(!rows.length)return;
+    oneLineOnly=false;
     commit();
-    const layer={id:uid(),name:'Audio-Timing',type:'text',visible:true,export:true,opacity:100,
-      style:{...TEXT_STYLE,...original?.style},clips:[]};
+    const style={...original?.style};
+    if(sing){if(!style.singleLine)style.size=TEXT_STYLE.size;style.singleLine=true;}
+    const layer=songLayer(rows,style,sing?'Mitsingen':'Audio-Timing');
+    layer.leadMs=leadMs;
     if(original){original.visible=false;original.export=false;}
-    layer.clips=rows.map(({text,start,end,review})=>({id:uid(),text,start,end,review,fadeIn:0,fadeOut:0}));
     P.layers.unshift(layer);P.duration=Math.max(P.duration,rows.at(-1).end);
-    sel={layer:layer.id,clip:layer.clips[0].id};tab='clip';scrollX=Math.max(0,rows[0].start-1);
+    sel={layer:layer.id,clip:layer.clips[0].id};tab='song';scrollX=Math.max(0,rows[0].start-1);
     seek(rows[0].start);changed(true);
     toast('Neue Spur übernommen. Rückgängig holt den vorherigen Stand zurück.');
   }
@@ -1149,4 +1578,5 @@ document.fonts.addEventListener('loadingdone', () => { clipCache.clear(); drawPr
 setInterval(() => { ensureFontsUsed(); }, 3000);
 window.LS = { get P() { return P; }, set P(v) { P = v; afterLoad(); layout(); }, seek, tap, play, renderClip, secToTc };
 afterLoad(false); layout();
+if(currentText()?.clips.some(c=>c.section))$('#songEdit').click();
 document.fonts.ready.then(() => { clipCache.clear(); layout(); changed(true, false); });

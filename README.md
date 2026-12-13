@@ -66,11 +66,66 @@ In der Desktop-App oder bei laufendem lokalem Server öffnet **Lyrics öffnen** 
 
 **System prüfen** zeigt verfügbare Formate und optionale Programme an. Für den YouTube-Import werden yt-dlp und Deno benötigt, für Texterkennung Tesseract mit passendem Sprachpaket. Verwende nur Inhalte, für die du die nötigen Rechte hast. Den Datenordner im Browserbetrieb kannst du über `LZ_LOOPS_LYRICS_DATA` einstellen.
 
+## Zum Mitsingen
+
+**Lyrics → Audio laden → Audio-Timing → Mitsingen** erkennt mit lokalem Whisper zusammenhängende Phrasen. Die Automatik berücksichtigt Pausen, Zeichensetzung, Wortgruppen, wiederkehrende Zeilen und die eingestellte Länge. Identische Zeilen können als Refrain erkannt werden. Die Abschnitte sind Vorschläge. Gesang, Chöre und Instrumentalpassagen können die Erkennung verfälschen. Wenn der Wortlaut feststeht, als Textquelle **Text einfügen** wählen und eine Phrase pro Zeile einfügen. Standardmäßig erscheinen die Zeilen 600 ms vor dem Einsatz. Über **Untertitel · kurz** bleibt die kürzere Aufteilung verfügbar.
+
+**Song bearbeiten** öffnet die Abschnitte, die Zeilenauswahl und die Formate. Enter teilt am Cursor und verteilt die Zeit nach Textlänge. Rücktaste am Anfang verbindet mit der vorigen Zeile. Im Modus **Umbruch** erzeugt Enter einen Zeilenwechsel und Alt+Enter eine neue Einblendung. **Abschnitt ab hier** benennt den Rest eines Abschnitts um. **Timing ändern** führt zu den Start- und Endzeiten.
+
+Neue Texte sind einzeilig und passen sich der verfügbaren Breite an. Eine Zeile im Vorschaubild ziehen oder per Doppelklick bearbeiten. Formatänderungen gelten zunächst für die ganze Spur. Für Ausnahmen vorher **Nur diese Zeile** wählen. Eigene Schriftdateien lassen sich mit **+ Schrift** laden. Ältere Projekte behalten ihre Umbrüche, bis du auf **Einzeilig** umstellst.
+
+## Lokale MCP-Schnittstelle
+
+**Lyrics → System prüfen → MCP-Konfiguration kopieren** liefert die lokale Konfiguration für einen stdio-Client mit Node.js 22 oder neuer. Im Quellprojekt zuerst `npm ci` ausführen und den Client mit dem Befehl `node` und dem absoluten Pfad zu `mcp/server.mjs` als Argument einrichten. Die Desktop-App enthält das Skript samt Abhängigkeiten unter `lz-mcp/mcp/server.mjs` im Ressourcenordner. Die App muss während der Generierung nicht laufen.
+
+- `lz_list` findet gespeicherte Projekte oder bereits importierte Audiodateien. `lz_read` liest die erste sichtbare Gesangsspur. Beide unterstützen `offset` und `limit`.
+- `lz_align` erzeugt aus einer Audio-ID und optionalen Textzeilen ein neues Projekt. Die lokale Whisper-Einrichtung ist dieselbe wie im Editor.
+- `lz_catalog` liefert Looks, Parameter und Bildanbieter. `lz_loop` erzeugt Loop-Codes. `lz_compose` erstellt eine neue Projektdatei aus Zeiten, Texten, Abschnitten, Stil und optionalem Loop. Mit `base` entsteht eine bearbeitete Kopie. `lz_srt` liefert den Untertiteltext.
+- `lz_image` wird nur über die Umgebungsvariable `LZ_LOOPS_MCP_IMAGES=1` im MCP-Prozess aktiviert. Schlüssel nur als Umgebungsvariablen setzen. Je nach Anbieter wird der Prompt extern verarbeitet und kann Kosten auslösen.
+
+Beispiel für `lz_compose`
+
+```json
+{"title":"Abend","cues":[{"start":2,"end":6,"section":"Strophe 1","text":"Wir singen zusammen"}],"style":{"size":7,"y":82,"color":"#ffffff"},"loop":{"look":"strom","colors":["#101635","#26395e"]}}
+```
+
+Der verbundene Client kann Projektdaten lesen und neue Dateien anlegen. Mit `LZ_LOOPS_LYRICS_DATA` lässt sich ein eigener Arbeitsordner festlegen. Es gibt keinen Netzwerk-Listener und keinen Zugriff auf ungespeicherte Eingaben oder laufende Ausgabefenster. Ergebnisse in **Lyrics → Öffnen** auswählen.
+
 ## Audio-Timing und Live-Untertitel
 
 In **Lyrics → Audio-Timing** wählst du eine gespeicherte Tonspur über das zuvor geladene Projektaudio. Die Erkennung läuft lokal. Für bestehende Texte wähle eine Ebene, die Warteschlange oder füge pro Einblendung eine Zeile ein. Alternativ erzeugt **Aus Audio transkribieren** neue Phrasen. Sprache wählen, **Audio analysieren**, dann zum Anhören auf die Zeilen klicken. Der Vorlauf verschiebt den Einsatz nach vorne. Der Nachlauf verlängert die Anzeige bis höchstens zur nächsten Zeile. Unsichere Wortzuordnungen sind mit „Prüfen“ markiert. Du kannst als SRT speichern oder eine neue Spur übernehmen. Die alte bleibt im Projekt ausgeblendet.
 
-**Live-Untertitel** liest nach Klick auf Starten ein Mikrofon oder Audiointerface. Eine Eingangsberechtigung kann nötig sein. Die Erkennung verarbeitet kurze, überlappende Abschnitte lokal und zeigt sie nach einigen Sekunden an. Wähle **Ausgabefenster** für eine separate schwarze Fläche oder schalte die Einblendung in den Loop-Ausgängen zu. Bei Überlast kann die Erkennung Abschnitte verwerfen. Vor einer weiteren Aufnahme die aktuelle Mitschrift als SRT speichern. Das Schließen des Dialogs stoppt das Mikrofon.
+### Text früher anzeigen
+
+Der Vorlauf einer Textspur verschiebt die Einsätze auf dem Bildraster und gilt für Vorschau und Export. Bei internem Timecode und LTC lässt sich der Wert separat anpassen. Ein schon eingestellter Vorlauf wird dabei ersetzt. Am Projektanfang ist kein negativer Start möglich.
+
+Unter **Live-Vorlauf** stellst du 0 bis 4 Sekunden ein. Bei 0 wartet die Ausgabe auf den erkannten Originaltext. Ein lokales Regressionsmodell lernt aus den bisherigen Zeilenwechseln. Es nutzt die Zeitabstände einer vorhandenen Spur oder schätzt die Dauer aus der Silbenzahl. Es geht höchstens eine Zeile voraus und wartet dann auf die Bestätigung durch den Gesang. Bei Pausen, Wiederholungen und verzögerter Erkennung kann die Prognose ausbleiben oder falsch liegen. Den ersten spontanen Einsatz kann sie nicht vorhersagen.
+
+Wenn dieselbe Aufnahme mitläuft, kannst du zusätzlich **Projektaufnahme zusätzlich im Eingang erkennen** aktivieren. Die App lernt dafür lokal kurze Klangmuster der Projektaufnahme (maximal 30 Minuten). Bei sicherem Treffer folgt der Text der erkannten Position, auch nach einem Sprung. Für eine andere Live-Version die Option ausgeschaltet lassen.
+
+### Live mit festem Text
+
+In **Lyrics → Live · Text / Key & Fill** die Steuerung wählen. **Originaltext · Gesang folgen** nutzt eine Textspur, die Warteschlange oder den unter **Originaltext eingeben** hinterlegten Text. Pro Einblendung eine Zeile schreiben und das Projekt speichern. Bei einer Textspur übernimmt die Ausgabe Format und Position. Audiointerface und Kanal auswählen, möglichst eine separate Gesangsspur einspeisen und **Starten** drücken. Die Automatik verwendet für Englisch und Deutsch auch den hinterlegten Text zur Sprachwahl. Bei anderen Sprachen und gemischten Songs die Sprache gezielt auswählen.
+
+Die lokale Erkennung sucht unabhängig von Startzeiten im gesamten Text. So kann sie z. B. vom Ende der zweiten Strophe wieder an deren Anfang springen. Ähnliche Wörter zählen mit. Bei unklaren Treffern bleibt die letzte Zeile kurz stehen und wird dann ausgeblendet. Erkennungsfehler können trotzdem eine falsche Originalzeile auswählen. Die Verarbeitung braucht einige Sekunden. Kurze Zeilen, Hall und laute Musik erschweren den Abgleich. Bei Überlast werden ältere Audioblöcke verworfen. Für manuelle Einsätze die Pfeile oder die direkte Zeilenauswahl verwenden. **Freie Live-Untertitel** gibt dagegen den erkannten Wortlaut aus.
+
+### Timecode
+
+Beide Timecode-Modi verwenden die Start- und Endzeiten der gewählten Textspur. Im Projekt die Timecode-Rate und den Projektstart einstellen.
+
+- **Timecode · Projekt abspielen** beginnt am vorgewählten Timecode, folgt dem Projektaudio und läuft ohne Audiodatei über eine interne Uhr. Ein Zeilensprung setzt die Abspielposition.
+- **Timecode · LTC-Eingang** liest über einen eigenen Audiokanal den externen Timecode. Rate und Drop-Frame-Einstellung müssen zur Quelle passen. Sprünge werden ausgewertet. Wenn 300 ms kein gültiges Signal eintrifft, verschwindet die Einblendung. Der LTC-Leser stammt aus LZ Scopes.
+
+Im Live-Dialog lässt sich die Folge der tatsächlich angezeigten Texte als SRT sichern. Vor dem nächsten Start speichern. Schließen beendet die Aufnahme und die Ausgänge.
+
+### Key und Fill für die Live-Texte
+
+Unter **Key und Fill** die beiden Ziele wählen und **Key & Fill starten** drücken. **Testbild** liefert drei farbige Flächen und eine halbtransparente weiße Fläche. Auf dem Key müssen drei weiße Flächen und eine graue Fläche erscheinen. Im Mischer Fill und Key zuweisen und „Premultiplied“ wählen. Schwarz im Key ist transparent. Die Textbilder werden in 1920 × 1080 erzeugt, auch wenn die Projektfläche ein anderes Seitenverhältnis hat.
+
+- **Zwei Fenster / HDMI** erlaubt zwei Testfenster oder zwei verschiedene, im Betriebssystem erweiterte Displays. Für HDMI möglichst gleiche Auflösung und Bildrate verwenden. Escape schließt das Paar. Die beiden Desktop-Ausgänge sind nicht hardwareseitig synchronisiert.
+- **DeckLink / UltraStudio** unterstützt auf dem Mac einen External Keyer auf einem passenden Gerät oder zwei getrennt ansprechbare Wiedergabeausgänge. Die Formatauswahl reicht von 1080p24 bis 1080p60 und umfasst 1080i50 und 1080i59,94. Die Karte muss das gewählte Format und BGRA unterstützen. Zwei unabhängige Ports werden parallel angesteuert, ohne garantierten Frame-Lock. Für eine Live-Produktion das Ergebnis am Mischer prüfen. Reine Recorder erscheinen nicht in der Liste.
+- Für den lokalen Mac-Build vor dem Paketieren `sh scripts/build-deck.sh` ausführen. Das Skript nutzt wie LZ Scopes die DeckLink-SDK-Header und den Dispatch-Code. Standardpfad ist `../lz-scopes/vendor/decklink-sdk`, alternativ `DECKLINK_SDK_DIR`. Der Builder übernimmt einen vorhandenen Helfer aus `vendor/bin`. Ohne diesen Schritt bleibt die Display-Ausgabe verfügbar. Auf dem Ziel-Mac wird Blackmagic Desktop Video benötigt. Der Treiber gehört nicht zum Paket.
+
 
 Beide Funktionen benötigen separat installiertes whisper.cpp mit `whisper-cli` sowie ein mehrsprachiges GGML-Modell unter `~/.cache/whisper-cpp/`, etwa `ggml-base.bin` für Live und `ggml-large-v3-turbo.bin` für Dateien. Auf dem Mac werden auch vorhandene Modelle von LZ Streamer erkannt. Eigene Pfade kannst du über `LZ_LOOPS_WHISPER`, `LZ_LOOPS_WHISPER_MODEL` und `LZ_LOOPS_LIVE_MODEL` festlegen. Bei mehrstimmigem Gesang oder lauter Begleitung die Worterkennung und die Einsätze gegenhören.
 
@@ -110,6 +165,6 @@ npm start           # Desktop-App aus dem Quelltext
 npm run dist:mac    # bzw. dist:win, dist:linux → release/
 ```
 
-Ein Tag `v*` baut über `.github/workflows/release.yml` die dmg, die exe und das AppImage und hängt sie zusammen mit den ffmpeg-Quellen (GPLv3) an die Release.
+Eine neue Version in `scripts/release-version.txt` auf main oder ein Tag `vX.Y.Z` baut über `.github/workflows/release.yml` die dmg, die exe und das AppImage und hängt sie zusammen mit den ffmpeg-Quellen (GPLv3) an die Release.
 
 Fremdbestandteile: siehe [THIRD_PARTY.md](THIRD_PARTY.md).

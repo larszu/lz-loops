@@ -175,6 +175,7 @@ function createServer({ webDir = path.join(__dirname, '..', 'web'), outDir = def
     });
   }
 
+  const deck = require('./deck.cjs').createDeck();
   const server = http.createServer(async (req, res) => {
     try {
       const host = req.headers.host;
@@ -183,6 +184,18 @@ function createServer({ webDir = path.join(__dirname, '..', 'web'), outDir = def
         return send(res, 403, { error: 'Nur lokale Anfragen aus dem Studio sind erlaubt' });
       }
       const url = new URL(req.url, 'http://x');
+      if (url.pathname.startsWith('/api/lyrics/deck/')) {
+        const action=url.pathname.split('/').pop();
+        if(action==='list'&&req.method==='GET'){
+          try {return send(res,200,await deck.request('list'));}
+          catch(e){return send(res,400,{error:e.message});}
+        }
+        if(req.method!=='POST'||req.headers.origin!=='http://'+host)return send(res,403,{error:'Nur aus dem Studio möglich.'});
+        try {
+          const body=await readBody(req,action==='frame'?1920*1080*4:1024);
+          return send(res,200,await deck.request(action,url.searchParams.get('id'),body));
+        }catch(e){return send(res,400,{error:e.message});}
+      }
       if (req.method === 'GET' && url.pathname === '/api/displays') return send(res, 200, displays());
       if (req.method === 'GET' && url.pathname === '/api/images') return send(res, 200, images.options());
       if (req.method === 'POST' && url.pathname === '/api/images') {
@@ -242,7 +255,7 @@ function createServer({ webDir = path.join(__dirname, '..', 'web'), outDir = def
   });
   server.outDir = outDir;
   server.lyricsDirs = lyrics.dirs;
-  server.on('close', () => lyrics.close());
+  server.on('close', () => {deck.stop();lyrics.close();});
   return server;
 }
 

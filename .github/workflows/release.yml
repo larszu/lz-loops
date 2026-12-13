@@ -3,7 +3,7 @@ on:
   push:
     tags: ['v*']
     branches: [main]
-    paths: ['.github/workflows/release.yml']
+    paths: ['scripts/release-version.txt']
   workflow_dispatch:
 permissions:
   contents: write
@@ -19,14 +19,19 @@ jobs:
         shell: bash
         run: |
           TAG="$GITHUB_REF_NAME"
-          if [[ "$GITHUB_REF" != refs/tags/* ]]; then TAG=v0.1.0; fi
+          if [[ "$GITHUB_REF" != refs/tags/* ]]; then TAG="$(cat scripts/release-version.txt)"; fi
+          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"
-          gh release view "$TAG" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1 || gh release create "$TAG" -R "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "LZ Loops ${TAG#v}" --generate-notes --draft
+          if draft=$(gh release view "$TAG" --json isDraft --jq .isDraft); then
+            [[ "$draft" == true ]] || exit 1
+            gh release edit "$TAG" --target "$GITHUB_SHA"
+            exit 0
+          fi
+          gh release create "$TAG" -R "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "LZ Loops ${TAG#v}" --generate-notes --draft
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
   build:
     needs: release
-    if: always() && (needs.release.result == 'success' || needs.release.result == 'skipped')
     strategy:
       fail-fast: false
       matrix:
@@ -49,7 +54,12 @@ jobs:
         env:
           TAG: ${{ needs.release.outputs.tag }}
         run: npm version "${TAG#v}" --no-git-tag-version --allow-same-version
-      - run: node --test tests/server.test.mjs
+      - run: node --test tests/server.test.mjs tests/anticipation.test.mjs tests/song.test.mjs
+      - name: DeckLink für macOS bauen
+        if: runner.os == 'macOS'
+        run: |
+          node scripts/decklink-sdk-fetch.mjs
+          DECKLINK_SDK_DIR=vendor/decklink-sdk sh scripts/build-deck.sh
       - run: npm run ${{ matrix.dist }} -- --publish never
       - name: An die Release hängen
         if: needs.release.outputs.tag != ''
@@ -59,16 +69,6 @@ jobs:
           gh release upload "${{ needs.release.outputs.tag }}" release/*.dmg release/*.zip release/*.exe release/*.AppImage release/latest*.yml release/*.blockmap --clobber
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-      - name: Installer als Artefakt (ohne Tag)
-        if: ${{ !startsWith(github.ref, 'refs/tags/v') }}
-        uses: actions/upload-artifact@v4
-        with:
-          name: lz-loops-${{ runner.os }}
-          path: |
-            release/*.dmg
-            release/*.exe
-            release/*.AppImage
-          retention-days: 1
   # GPLv3 Abschnitt 6: die genauen ffmpeg-Quellen und das Bauskript neben den Installern
   sources:
     needs: [release, build]
@@ -79,13 +79,23 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 24 }
       - run: node scripts/ffmpeg-fetch.mjs --source
-      - run: gh release upload "$GITHUB_REF_NAME" vendor/ffmpeg/sources/* --clobber
+      - run: gh release upload "$TAG" vendor/ffmpeg/sources/* --clobber
         env:
+          TAG: ${{ needs.release.outputs.tag }}
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
   publish:
     needs: [release, build, sources]
     runs-on: ubuntu-latest
     steps:
-      - run: gh release edit "${{ needs.release.outputs.tag }}" -R "$GITHUB_REPOSITORY" --draft=false
+      - name: Downloads prüfen und veröffentlichen
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ needs.release.outputs.tag }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          gh release view "$TAG" --json assets --jq '.assets[] | select(.size>0) | .name' | tee assets.txt
+          for suffix in .dmg .zip .exe .AppImage ffmpeg-build.sh ffmpeg-sources.txt; do
+            grep -F "$suffix" assets.txt
+          done
+          gh release edit "$TAG" --draft=false
+          gh release view "$TAG" --json url,isDraft,assets --jq '{url,isDraft,assets:[.assets[]|{name,size}]}'
