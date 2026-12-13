@@ -1,3 +1,4 @@
+import './ui.js';
 import { setLead, leadLabel } from './anticipation.mjs';
 import { trainRecording } from './listen.mjs';
 import { setupSpeech } from './speech.js';
@@ -520,6 +521,7 @@ function tap(endOnly) {
 document.addEventListener('keydown', (e) => {
   if (e.target.matches('input,textarea,select') || document.querySelector('dialog[open]')) return;
   const k = e.key.toLowerCase();
+  if (e.code === 'Space' && e.target.closest('button,a,summary')) return;
   if (e.code === 'Space') { e.preventDefault(); play(); }
   else if ((e.ctrlKey || e.metaKey) && k === 'z') { e.preventDefault(); e.shiftKey ? redoF() : undo(); }
   else if ((e.ctrlKey || e.metaKey) && k === 'y') { e.preventDefault(); redoF(); }
@@ -1056,7 +1058,7 @@ function renderInspector() {
     document.body.classList.toggle('song-mode',songMode);
     requestAnimationFrame(layout);
   }
-  document.querySelectorAll('#inspector nav button').forEach((b) => b.classList.toggle('aktiv', b.dataset.tab === tab));
+  document.querySelectorAll('#inspector nav button').forEach((b) => { b.classList.toggle('aktiv', b.dataset.tab === tab); b.setAttribute('aria-pressed', String(b.dataset.tab === tab)); });
   const box = $('#insp'); box.innerHTML = ''; fontDatalist();
   const set = (o, k, v, final) => { if (final) commit(); o[k] = v; if (k === 'width' || k === 'height') sizePreview(); changed(final || k === 'bgType'); };
   if(tab==='song')return songPanel(box);
@@ -1153,7 +1155,7 @@ function renderInspector() {
     }
   }
 }
-document.querySelectorAll('#inspector nav button').forEach((b) => { b.onclick = () => { tab = b.dataset.tab; renderInspector(); }; });
+document.querySelectorAll('#inspector nav button').forEach((b) => { b.onclick = () => { tab = b.dataset.tab; $('#inspector').scrollTop = 0; renderInspector(); }; });
 
 // ======================================================================= Allgemein
 let inspT = 0;

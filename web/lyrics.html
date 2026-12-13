@@ -6,6 +6,7 @@
 <title>LZ Loops · Lyrics</title>
 <link rel="stylesheet" href="app.css">
 <link rel="stylesheet" href="lyrics.css">
+<link rel="stylesheet" href="ui.css">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ccircle cx='8' cy='8' r='6' fill='%23D6402E'/%3E%3C/svg%3E">
 </head>
 <body class="lyrics">
@@ -64,10 +65,10 @@
     <button class="btn" id="bAudio">Audio laden</button><input type="file" id="fAudio" accept="audio/*,video/*" hidden>
     <button class="btn" id="bYtAudio" title="Audio über eine YouTube-Adresse laden">Audio von YouTube</button>
     <button class="btn" id="bTiming">Audio-Timing</button>
-    <button class="btn" id="bLive">Live · Text / Key &amp; Fill</button>
-    <button class="btn" id="bImport">Lyrics importieren</button>
+    <button class="btn" id="bLive" title="Live-Text, Timecode und Key/Fill">Live</button>
+    <button class="btn" id="bImport">Text importieren</button>
     <span class="ly-sep"></span>
-    <button class="btn ghost" id="bAddText">Text-Ebene hinzufügen</button><button class="btn ghost" id="bAddBg">Hintergrund hinzufügen</button>
+    <button class="btn ghost" id="bAddText">+ Text</button><button class="btn ghost" id="bAddBg">+ Hintergrund</button>
     <button class="btn" id="bLoop" title="Aktuellen Look als Hintergrund über die gesamte Projektlänge einfügen">Loop aus Studio</button>
     <span id="queueInfo" class="ly-queue" role="status"></span>
     <span class="ly-grow"></span>
@@ -89,7 +90,7 @@
 <label class="feld klein">Textquelle<select id="timing-source"></select></label>
 <label class="feld klein">Sprache<select id="timing-lang"><option value="auto">Automatisch</option><option value="de">Deutsch</option><option value="en">Englisch</option><option value="fr">Französisch</option><option value="es">Spanisch</option><option value="it">Italienisch</option><option value="nl">Niederländisch</option><option value="pl">Polnisch</option></select></label>
 </div>
-<textarea id="timing-lines" rows="5" placeholder="Eine Zeile pro Einblendung"></textarea>
+<textarea id="timing-lines" aria-label="Originaltext" rows="5" placeholder="Eine Zeile pro Einblendung"></textarea>
 <label class="ly-lead">Textvorlauf <output id="timing-lead-label" for="timing-lead">0,60 s früher</output>
 <input type="range" id="timing-lead" min="-2000" max="4000" step="20" value="600" aria-label="Vorlauf beim Erzeugen"></label>
 <div class="zeile">
@@ -97,7 +98,7 @@
 <label>Zeichen <input type="number" class="ly-zahl" id="timing-max" min="10" max="100" value="46"></label></div>
 <p id="timing-status" role="status"></p><ol id="timing-results"></ol>
 <div class="dialog-aktionen ly-umbruch">
-<button class="btn ghost" id="timing-close">Schließen</button><button class="btn" id="timing-run">Audio analysieren</button>
+<button class="btn ghost" id="timing-close" data-close>Schließen</button><button class="btn" id="timing-run">Audio analysieren</button>
 <button class="btn" id="timing-srt" disabled>SRT speichern</button>
 <button class="btn primaer" id="timing-use" disabled>Spur übernehmen</button></div>
 </dialog>
@@ -123,7 +124,7 @@
 <label class="ly-klein" id="ref-option"><input id="use-reference" type="checkbox"> Projektaufnahme zusätzlich im Eingang erkennen</label>
 <p id="prediction" role="status"></p></div>
 <p class="hinweis" id="live-help"></p>
-<textarea id="live-custom" rows="4" placeholder="Eine Originalzeile pro Einblendung" aria-label="Originaltext eingeben" hidden></textarea>
+<textarea aria-label="Originaltext eingeben" id="live-custom" rows="4" placeholder="Eine Originalzeile pro Einblendung" aria-label="Originaltext eingeben" hidden></textarea>
 <progress id="live-meter" max="1" value="0" aria-label="Eingangspegel"></progress>
 <div id="live-text" aria-live="polite">Bereit</div>
 <div class="live-nav"><button id="live-prev" class="btn" aria-label="Vorige Zeile">←</button><select id="live-jump" aria-label="Zeile direkt aufrufen"></select><button id="live-next" class="btn" aria-label="Nächste Zeile">→</button><button class="btn" id="live-clear">Ausblenden</button></div>
@@ -141,19 +142,19 @@
 <p id="kf-status" role="status"></p>
 </details>
 <label class="ly-klein"><input type="checkbox" id="live-overlay"> Auch über den Loop-Ausgängen anzeigen</label>
-<div class="dialog-aktionen ly-umbruch"><button class="btn ghost" id="live-close">Schließen</button><button class="btn" id="live-save" disabled>SRT speichern</button><button class="btn" id="live-window">Ausgabefenster</button><button class="btn primaer" id="live-start">Starten</button></div>
+<div class="dialog-aktionen ly-umbruch"><button class="btn ghost" id="live-close" data-close>Schließen</button><button class="btn" id="live-save" disabled>SRT speichern</button><button class="btn" id="live-window">Ausgabefenster</button><button class="btn primaer" id="live-start">Starten</button></div>
 </dialog>
 
 <dialog id="dImport" class="ly-dialog">
-  <h2>Lyrics importieren</h2>
+  <h2>Text importieren</h2>
   <div class="chips" role="radiogroup">
     <label class="chip"><input type="radio" name="ik" value="text" checked> Text oder LRC</label>
     <label class="chip"><input type="radio" name="ik" value="file"> Datei (.txt .lrc .srt .vtt)</label>
     <label class="chip"><input type="radio" name="ik" value="youtube"> YouTube-Adresse</label>
     <label class="chip"><input type="radio" name="ik" value="video"> Lyric-Video (Texterkennung)</label>
   </div>
-  <textarea id="iText" rows="9" placeholder="Songtext hier einfügen – eine Zeile pro Zeile. LRC ([mm:ss.xx]) wird mit Timing übernommen."></textarea>
-  <div class="zeile"><input type="file" id="iFile"> <input id="iUrl" class="ly-feld" placeholder="https://www.youtube.com/watch?v=…"></div>
+  <textarea id="iText" aria-label="Songtext" rows="9" placeholder="Songtext hier einfügen – eine Zeile pro Zeile. LRC ([mm:ss.xx]) wird mit Timing übernommen."></textarea>
+  <div class="zeile"><input type="file" id="iFile"> <input aria-label="YouTube-Adresse" id="iUrl" class="ly-feld" placeholder="https://www.youtube.com/watch?v=…"></div>
   <div class="zeile">
     <label>Aufteilung <select id="iMode"><option value="half">Halbsätze</option><option value="word">Einzelne Wörter</option><option value="words">N Wörter</option><option value="line" selected>Ganze Zeilen</option></select></label>
     <label>N <input type="number" id="iN" value="3" min="1" class="ly-zahl"></label>
@@ -189,7 +190,7 @@
   <p class="hinweis">Immer dabei: Cue-Liste (CSV mit Timecodes fürs Lichtpult), Projektdatei, Anleitung. Guides und Masken erscheinen nur in der Vorschau.</p>
   <div class="fortschritt" id="exProg" hidden><div class="balken"><span id="exBar"></span></div></div>
   <div id="exMsg" class="hinweis" role="status"></div>
-  <div class="dialog-aktionen"><button class="btn ghost" id="exClose">Schließen</button><button class="btn primaer" id="exGo">Exportieren</button></div>
+  <div class="dialog-aktionen"><button class="btn ghost" id="exClose" data-close>Schließen</button><button class="btn primaer" id="exGo">Exportieren</button></div>
 </dialog>
 
 <dialog id="dOpen" class="ly-dialog">
@@ -201,17 +202,17 @@
     <button class="btn ghost" id="oFile">Datei vom Computer öffnen</button>
     <button class="btn ghost" id="oSaveAs">Speichern unter</button>
     <button class="btn ghost" id="oDownload">Als Datei herunterladen</button>
-    <button class="btn" id="oClose">Schließen</button>
+    <button class="btn" id="oClose" data-close>Schließen</button>
   </div>
 </dialog>
 
-<dialog id="dSys" class="ly-dialog"><h2>System prüfen</h2><div id="sysOut"></div><div class="dialog-aktionen"><button class="btn" id="sysClose">Schließen</button></div></dialog>
+<dialog id="dSys" class="ly-dialog"><h2>System prüfen</h2><div id="sysOut"></div><div class="dialog-aktionen"><button class="btn" id="sysClose" data-close>Schließen</button></div></dialog>
 
 <dialog id="dAsk" class="ly-dialog ly-frage">
   <form method="dialog">
     <h2 id="askTitle"></h2>
     <p id="askText" class="hinweis"></p>
-    <input id="askInput" class="ly-feld">
+    <input aria-labelledby="askTitle" id="askInput" class="ly-feld">
     <div class="dialog-aktionen"><button class="btn ghost" value="nein" id="askNo">Abbrechen</button><button class="btn primaer" value="ja" id="askYes">OK</button></div>
   </form>
 </dialog>
