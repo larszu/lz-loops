@@ -45,7 +45,7 @@ export const TC_PATTERN = /^\d\d[:;]\d\d[:;]\d\d[:;.]\d\d$/;
 const ts = (x) => { const [h, m, s] = x.replace(',', '.').split(':'); return Number(h) * 3600 + Number(m) * 60 + parseFloat(s); };
 
 /** SRT/VTT → [{text,start,end}]; rollende Auto-Untertitel werden zusammengefasst. */
-export function parseSubs(raw) {
+export function parseSubs(raw, rolling = true) {
   const res = [];
   for (const block of String(raw).replace(/\r/g, '').split(/\n\s*\n/)) {
     const m = block.match(/(\d+:\d\d:\d\d[.,]\d+)\s*-->\s*(\d+:\d\d:\d\d[.,]\d+)/);
@@ -55,12 +55,13 @@ export function parseSubs(raw) {
     body = body.replace(/<[^>]+>/g, '').replace(/\[.*?\]|\u266a/g, '');
     const lines = body.split('\n').map((l) => l.trim()).filter(Boolean);
     if (!lines.length) continue;
-    res.push({ text: lines[lines.length - 1], start: ts(m[1]), end: ts(m[2]) });
+    res.push({ text: rolling ? lines[lines.length - 1] : lines.join('\n'), start: ts(m[1]), end: ts(m[2]) });
   }
+  if (!rolling) return res;
   const merged = [];
   for (const r of res) {
     const last = merged[merged.length - 1];
-    if (last && last.text === r.text) last.end = r.end;
+    if (last && last.text === r.text && r.start <= last.end + 0.05) last.end = Math.max(last.end, r.end);
     else if (r.end - r.start > 0.05) merged.push({ ...r });
   }
   return merged;
@@ -80,7 +81,7 @@ export const isLrc = (text) => /^\[\d+:\d+/m.test(String(text));
 
 /** Text, LRC, SRT oder VTT erkennen und lesen → {lines, source} */
 export function readText(text, fileName = '') {
-  if (/\.(srt|vtt)$/i.test(fileName) || /^\s*(WEBVTT|\d+\s*\n\d+:\d\d:\d\d[.,]\d+\s*-->)/.test(text)) return { lines: parseSubs(text), source: 'subs' };
+  if (/\.(srt|vtt)$/i.test(fileName) || /^\s*(WEBVTT|\d+\s*\n\d+:\d\d:\d\d[.,]\d+\s*-->)/.test(text)) return { lines: parseSubs(text, !/\.srt$/i.test(fileName)), source: 'subs' };
   if (isLrc(text)) return { lines: parseLrc(text), source: 'lrc' };
   return { lines: String(text).split(/\r?\n/).map((t) => ({ text: t, start: null, end: null })), source: 'text' };
 }

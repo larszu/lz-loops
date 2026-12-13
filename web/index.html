@@ -19,6 +19,7 @@
     <button class="btn" id="lyrics" hidden>Lyrics öffnen</button>
     <button class="btn ghost" id="code-kopieren" title="Design als Loop-Code kopieren">Code kopieren</button>
     <button class="btn ghost" id="code-einfuegen" title="Loop-Code einfügen">Code einfügen</button>
+    <button class="btn" id="wall-open">Displays</button>
     <button class="btn ghost" id="ausgabe" title="Vollbild-Ausgabe für einen zweiten Bildschirm öffnen">Ausgabe öffnen</button>
     <div class="segment" role="radiogroup" aria-label="Darstellung">
       <button data-theme-set="auto" aria-label="Automatisch" title="Automatisch">A</button>
@@ -54,12 +55,14 @@
     </nav>
 
     <div class="panel" data-panel="look">
+      <button class="btn primaer" id="make-art">+ Hintergrund gestalten</button>
       <div class="quelle" id="quelle">
         <div class="chips" role="group" aria-label="Quelle">
           <button class="chip" id="quelle-look">Look</button>
           <button class="chip" id="quelle-datei">Eigenes Bild oder Video</button>
         </div>
         <input type="file" id="datei" accept="image/*,video/*" hidden>
+        <label class="feld" id="drift-label" hidden>Bildbewegung<input type="range" id="drift" min="0" max="1" step=".01"></label>
         <p class="hinweis" id="datei-info" hidden></p>
       </div>
       <div class="galerie" id="looks"></div>
@@ -169,6 +172,56 @@
     </div>
   </aside>
 </main>
+
+<dialog id="wall" class="workspace" aria-labelledby="wall-title">
+<header><h2 id="wall-title">Displays einrichten</h2><button class="btn ghost" id="wall-close">Schließen</button></header>
+<div class="controls"><div id="outputs" class="controls"></div><button class="btn" id="add-screen">+ Display</button><button class="btn ghost" id="remove-screen">Entfernen</button></div>
+<div class="wall-grid">
+<div><h3>1 · Gesamtes Bild aufteilen</h3>
+<div class="chips"><button class="chip" data-arrange="row">Reihe</button><button class="chip" data-arrange="column">Stapel</button><button class="chip" data-arrange="grid">Raster</button><button class="chip" data-arrange="mirror">Überall gleich</button></div>
+<div class="map-box"><div id="wall-map"><canvas id="wall-preview"></canvas></div></div>
+<p class="hinweis">Verschieben oder unten rechts aufziehen. Für Überblendungen Ausschnitte überlappen lassen.</p>
+<div class="four"><label>X %<input id="wall-x" type="number" step=".1"></label><label>Y %<input id="wall-y" type="number" step=".1"></label><label>Breite %<input id="wall-w" type="number" step=".1"></label><label>Höhe %<input id="wall-h" type="number" step=".1"></label></div>
+<p id="wall-size" class="hinweis"></p>
+<div class="controls"><button id="pin-look" class="chip">Aktuellen Look festhalten</button><button id="live-look" class="chip">Studio folgen</button><button id="full-look" class="chip">Ganzes Bild</button></div>
+<p class="hinweis" id="pinned"></p>
+<label class="feld">Ziel des gewählten Displays<select id="monitor"><option value="">Verschiebbares Fenster</option></select></label>
+<button class="btn" id="start-one">Einzeln starten</button></div>
+<div><h3>2 · Projektion anpassen</h3>
+<canvas id="warp" width="640" height="360" aria-label="Die vier Ecken der Projektion ziehen"></canvas>
+<div class="controls"><button class="chip" id="reset-warp">Ecken zurücksetzen</button><label>Drehung <select id="rotation"><option value="0">0°</option><option value="90">90°</option><option value="180">180°</option><option value="270">270°</option></select></label></div>
+<label class="feld inline">Helligkeit<input type="range" min="0" max="100" id="brightness"></label>
+<h3>Weiche Kanten in Prozent</h3>
+<div class="four"><label>Links<input type="number" min="0" max="50" id="edge0"></label><label>Rechts<input type="number" min="0" max="50" id="edge1"></label><label>Oben<input type="number" min="0" max="50" id="edge2"></label><label>Unten<input type="number" min="0" max="50" id="edge3"></label></div>
+</div></div>
+<p class="hinweis" id="wall-note" role="status"></p>
+<footer><label><input id="test-grid" type="checkbox"> Testbild</label><label><input id="blackout" type="checkbox"> Alles schwarz</label><button class="btn" id="stop-all">Alle stoppen</button><button class="btn primaer" id="start-all">Alle starten</button></footer>
+</dialog>
+
+<dialog id="creator" class="workspace" aria-labelledby="create-title">
+  <header><h2 id="create-title">Hintergrund gestalten</h2><button class="btn ghost" id="close-art">Schließen</button></header>
+  <div class="art-grid">
+    <div><h3>1 · Skizze</h3><div class="art-box"><canvas id="sketch"></canvas><span id="pad-tip">Hier zeichnen oder frei generieren</span></div>
+      <div class="controls"><div id="swatches"></div><input id="ink" type="color" aria-label="Stiftfarbe"><input id="brush" type="range" min="2" max="90" value="22" aria-label="Strichbreite"></div>
+      <div class="controls"><button id="undo-art" class="chip">Zurück</button><button id="redo-art" class="chip">Wiederholen</button><button id="clear-art" class="chip">Leeren</button></div>
+    </div>
+    <div><h3>2 · Ergebnis</h3><div class="art-box"><img id="art" alt="Generierter Hintergrund" hidden><span id="empty-art">Dein Bild erscheint hier</span></div>
+      <fieldset id="tools">
+        <label class="feld">Erzeugung<select id="provider"><option value="">Ohne KI · direkt auf diesem Gerät</option></select></label>
+        <div id="local-options"><label class="feld">Stil<select id="art-style"><option value="light">Lichtspuren</option><option value="cloud">Farbnebel</option><option value="hills">Bergketten</option></select></label><p class="hinweis">Zeichne Linien für den Verlauf. Ohne Skizze entstehen freie Formen aus deiner Loop-Palette.</p></div>
+        <div id="cloud-options" hidden>
+          <label class="feld">Beschreibung<textarea id="idea" maxlength="3000" rows="2" placeholder="Nordlicht über einem Bergsee, ruhige Mitte"></textarea></label>
+          <label class="feld">Modell<input id="model"></label>
+          <label class="feld">API-Schlüssel<input type="password" id="secret" autocomplete="off"></label>
+          <p class="hinweis" id="notice"></p>
+        </div>
+        <button id="create-art" class="btn">Neue Variante</button>
+      </fieldset>
+    </div>
+  </div>
+  <p id="art-status" role="status"></p>
+  <footer><button class="btn" id="stop-art" hidden>Abbrechen</button><a id="download-art" download="Hintergrund.png">Bild speichern</a><button class="btn primaer" id="take-art">Als Loop übernehmen</button></footer>
+</dialog>
 
 <dialog id="code-dialog">
   <form method="dialog">

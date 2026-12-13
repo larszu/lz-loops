@@ -1,0 +1,11 @@
+<!doctype html><html lang="de"><head><meta charset="utf-8"><title>LZ Loops · Untertitel</title>
+<style>body{margin:0;background:#000;color:white;display:grid;align-items:end;justify-items:center;height:100dvh;font:600 clamp(18px,4vw,9vh)/1.2 system-ui;cursor:none}div{width:90vw;text-align:center;margin-bottom:8vh;text-wrap:balance;overflow-wrap:anywhere}</style></head>
+<body><div aria-live="polite"></div><script type="module">
+const ch=new BroadcastChannel('lz-captions');
+const text=document.querySelector('div');
+let timer;
+ch.onmessage=({data})=>{clearTimeout(timer);text.textContent=data.text||'';timer=setTimeout(()=>text.textContent='',9000);};
+ch.postMessage({hello:true});
+ondblclick=()=>document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen();
+onkeydown=e=>{if(e.key==='Escape')window.close();};
+</script></body></html>

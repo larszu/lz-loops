@@ -7,40 +7,59 @@
 <style>
   html, body { margin: 0; height: 100%; background: #000; overflow: hidden; cursor: none; }
   canvas { display: block; width: 100vw; height: 100vh; object-fit: contain; }
+  #plane { width:100vw; height:100vh; transform-origin:0 0; overflow:hidden; }
+  #test:not([hidden]) { position:absolute; inset:0; display:grid;place-items:center; font:bold 36vmin sans-serif; color:white; box-shadow:inset 0 0 0 5px white; background:linear-gradient(#8eb9e5 1px, transparent 1px),linear-gradient(90deg,#8eb9e5 1px,transparent 1px),#193049; background-size:10% 10%; }
+  #captions {position:absolute;bottom:7%;left:5%;width:90%;text-align:center;pointer-events:none;color:white;font:700 clamp(18px,3.8vw,9vh)/1.2 system-ui;text-shadow:0 2px 6px black;text-wrap:balance;}
+  #captions span:not(:empty){background:#000b;box-decoration-break:clone;padding:0 .25em;}
   @font-face { font-family: 'Public Sans'; font-weight: 100 900; src: url(fonts/public-sans-latin-wght-normal.woff2) format('woff2'); }
 </style>
 </head>
 <body>
-<canvas id="c"></canvas>
+<div id="plane"><div id="crop"><canvas id="c"></canvas></div><div id="captions"><span></span></div><div id="test" hidden></div></div>
 <script type="module">
   import { Renderer } from './renderer.js';
   import { sanitize, defaultState, drawText, textKey } from './state.js';
   // Ausgabe für einen zweiten Bildschirm: Doppelklick = Vollbild.
   // Läuft auf derselben Uhr wie das Studio, beide Fenster zeigen dasselbe Bild.
-  let state;
+  import {setupOutput} from './output.js';
+  let state, playing=true, pausedPhase=0;
   try { state = sanitize(JSON.parse(localStorage.getItem('lz-loops-state'))); } catch { state = defaultState(); }
   const ch = new BroadcastChannel('lz-loops');
-  ch.onmessage = (e) => { if (e.data?.state) state = sanitize(e.data.state); };
+  ch.onmessage = (e) => { if (e.data?.state) {state = sanitize(e.data.state);playing=e.data.playing!==false;pausedPhase=e.data.pausedPhase||0;} };
   ch.postMessage({ hello: true });
   const canvas = document.getElementById('c');
+  const output=setupOutput(canvas);
+  const captions=new BroadcastChannel('lz-captions');
+  const label=document.querySelector('#captions span');
+  let expiry;
+  captions.onmessage=({data})=>{
+    clearTimeout(expiry);label.textContent=data.overlay?data.text:'';
+    expiry=setTimeout(()=>label.textContent='',9000);
+  };
+  captions.postMessage({hello:true});
   const r = new Renderer(canvas);
   const tc = document.createElement('canvas');
   await document.fonts.load('700 40px "Public Sans"').catch(() => {});
-  function size() {
+  function size(state) {
     const dpr = window.devicePixelRatio || 1;
+    if(location.search) { const k=Math.min(1,r.gl.getParameter(r.gl.MAX_TEXTURE_SIZE)/Math.max(state.width,state.height)); return [Math.round(k*state.width),Math.round(k*state.height)]; }
     const W = innerWidth * dpr, H = innerHeight * dpr, a = state.width / state.height;
     return W / H > a ? [Math.round(H * a), Math.round(H)] : [Math.round(W), Math.round(W / a)];
   }
   function frame() {
-    const [w, h] = size();
+    if(!output.visible()){requestAnimationFrame(frame);return;}
+    draw(output.pinned || state);
+    requestAnimationFrame(frame);
+  }
+  function draw(state){
+    const [w, h] = size(state);
     const key = textKey(state, w, h);
     if (key !== r.textKey) r.setText(drawText(tc, state.text, w, h, state.colors), key);
     // Eigenes Bild/Video liegt nur im Studiofenster; das Ausgabefenster liest es dort mit
-    const m = window.opener && !window.opener.closed ? window.opener.lzLoopsMedia?.() : null;
+    const m = output.pinned ? output.media : window.opener && !window.opener.closed ? window.opener.lzLoopsMedia?.() : null;
     if (m !== r.media) r.setMedia(m || null);
-    const ph = (Date.now() / 1000 / state.duration) % 1;
+    const ph = !playing ? pausedPhase : (Date.now() / 1000 / state.duration) % 1;
     r.draw(state, ph, w, h, Math.floor(ph * Math.max(2, Math.round(state.duration * state.fps))));
-    requestAnimationFrame(frame);
   }
   requestAnimationFrame(frame);
   addEventListener('dblclick', () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen());

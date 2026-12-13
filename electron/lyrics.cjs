@@ -3,6 +3,7 @@
 // gleiche Bilder hintereinander kommen nur einmal (repeat). Dieser Teil reicht sie an ffmpeg weiter.
 'use strict';
 const fs = require('node:fs');
+const speech = require('./speech.cjs');
 const os = require('node:os');
 const path = require('node:path');
 const crypto = require('node:crypto');
@@ -246,6 +247,7 @@ function createLyrics({ dataDir = process.env.LZ_LOOPS_LYRICS_DATA || defaultDat
   const ensure = () => { for (const d of Object.values(DIRS)) fs.mkdirSync(d, { recursive: true }); };
   const jobs = new Map(), exports = new Map(), downloads = new Map();
 
+  let recognizing = false;
   function startJob(fn) {
     const id = crypto.randomBytes(5).toString('hex');
     const job = { id, state: 'running', progress: 'Start' };
@@ -508,6 +510,7 @@ function createLyrics({ dataDir = process.env.LZ_LOOPS_LYRICS_DATA || defaultDat
       yt_dlp: y ? ytVersion(y) : null,
       deno: which('deno') && version(which('deno')),
       tesseract: which('tesseract') && version(which('tesseract')),
+      speech: !!(speech.tools(which).model && speech.tools(which).cli),
       data: dataDir,
     };
   }
@@ -552,6 +555,26 @@ function createLyrics({ dataDir = process.env.LZ_LOOPS_LYRICS_DATA || defaultDat
         return send(res, 404, { error: 'unbekannt' });
       }
       if (req.method !== 'POST') return send(res, 405, { error: 'Methode nicht erlaubt' });
+      if (p === '/transcribe') {
+        const {id,lang} = await json(req);
+        if (!/^[a-f0-9]{16}(?:\.\w+)?$/.test(id)) throw new UserError('Audio zuerst speichern.');
+        const file = path.join(DIRS.media,id);
+        if (!fs.statSync(file,{throwIfNoEntry:false})?.isFile()) throw new UserError('Audio bitte erneut laden.');
+        if (recognizing) throw new UserError('Die Erkennung läuft bereits.');
+        recognizing = true;
+        const job = startJob(async j => {
+          try { return await speech.transcribe({which,ffmpeg,work,file,lang,job:j}); }
+          finally { recognizing=false; }
+        });
+        return send(res,200,{job});
+      }
+      if (p === '/live') {
+        if (recognizing) throw new UserError('Bitte zuerst die laufende Erkennung abschließen.');
+        const pcm = await readBody(req,320000);
+        const controller = new AbortController();
+        res.on('close',()=>controller.abort());
+        return send(res,200,await speech.transcribe({which,ffmpeg,work,pcm,lang:q('lang'),signal:controller.signal}));
+      }
       if (p === '/upload') {
         const d = path.join(work, 'uploads'); fs.mkdirSync(d, { recursive: true });
         const fp = path.join(d, crypto.randomBytes(3).toString('hex') + '_' + safe(path.basename(q('name', 'datei')), 'datei'));

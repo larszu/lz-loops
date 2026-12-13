@@ -22,6 +22,38 @@
 
 **Code kopieren / Code einfügen**: Ein Design passt als Loop-Code (`LZL1.…`) in eine Nachricht. Wer ihn einfügt, bekommt genau dasselbe Design und kann es auf seinem Rechner rendern. **Meine Designs** sichert Designs im Browser.
 
+## Eigene Hintergründe
+
+Unter **Look → Hintergrund gestalten** kannst du mit Maus, Touch oder Stift zeichnen. Wähle die Farben vorher im Studio. Ohne KI erzeugt die App direkt aus deinen Strichen Lichtspuren, Farbnebel oder Bergketten. Eine leere Zeichenfläche erzeugt freie Formen. Mit **Neue Variante** bleibt deine Skizze erhalten. **Als Loop übernehmen** übergibt das Bild an das Studio. Der Regler **Bildbewegung** animiert es periodisch. Die KI erzeugt ein Einzelbild, die Bewegung berechnet das Studio selbst.
+
+**Design sichern** merkt sich generierte Bilder auf diesem Gerät in IndexedDB. Der Loop-Code enthält keine Bilddaten. Für andere Geräte das Bild separat speichern. In Lyrics nimmt **Loop aus Studio** ein generiertes Bild mit ins Projekt.
+
+### Bilddienste
+
+Wähle unter **Erzeugung** den Dienst und gib eine Beschreibung und/oder Skizze an. Erst **Bild generieren** startet die Anfrage. Online-Dienste erhalten Beschreibung, Palette und gegebenenfalls die Zeichnung. Es können Kosten beim jeweiligen Anbieter entstehen. Ein Schlüssel aus dem Eingabefeld wird nur im Speicher des laufenden Studios gehalten. Alternativ kann der lokale Server die folgenden Umgebungsvariablen verwenden.
+
+| Dienst | Schlüssel | Besonderheit |
+|---|---|---|
+| OpenAI | `OPENAI_API_KEY` | Images API, Generierung und Bearbeitung |
+| Google Gemini | `GEMINI_API_KEY` | Modell mit Bildausgabe |
+| xAI Grok | `XAI_API_KEY` | Imagine Images |
+| Stability AI | `STABILITY_API_KEY` | Core oder Sketch Control |
+| OpenRouter | `OPENROUTER_API_KEY` | FLUX und weitere Bildmodelle, Modell-ID anpassbar |
+| Stable Diffusion WebUI | kein Schlüssel | lokal unter 127.0.0.1:7860 mit `--api` |
+| Weitere kompatible Dienste | `LZ_LOOPS_IMAGE_KEY` | `LZ_LOOPS_IMAGE_BASE` auf die HTTPS-Basis inklusive API-Version setzen, z. B. mit Endung `/v1`. Erwartet `b64_json` und bei Skizzen Multipart-Edits. |
+
+Modellzugang, unterstützte Formate und Bildbearbeitung hängen vom Anbieter ab. Für sehr breite LED-Wände wird das Bild mittig beschnitten. Lokal erzeugte Bilder haben bis zu 4096 Pixel an der langen Seite.
+
+## Mehrere Displays und Projektoren
+
+1. **Bildschirm** legt die Gesamtfläche fest. Für zwei Full-HD-Ausgänge nebeneinander wähle 3840 × 1080. Stelle die Monitore im Betriebssystem als erweiterten Schreibtisch ein.
+2. **Displays** öffnen, Anzahl wählen und mit Reihe, Stapel, Raster oder Überall gleich beginnen. Die nummerierten Ausschnitte lassen sich verschieben, unten rechts aufziehen und über Prozentwerte genau eingeben. Die Anordnung bleibt lokal gespeichert.
+3. Pro Ausgang einen Monitor oder ein verschiebbares Fenster wählen. **Aktuellen Look festhalten** weist einen eigenen Stand zu. Mit **Ganzes Bild** füllt dieser den Ausgang. **Studio folgen** synchronisiert wieder mit dem aktuellen Design.
+4. **Testbild** einschalten und **Alle starten**. Ziehe die vier Ecken zum Ausrichten. Für zwei überlappende Beamer denselben Bildbereich in beiden Ausschnitten vorsehen und rechts bzw. links die weichen Kanten einstellen. Die Prozentwerte beziehen sich auf die jeweilige Ausgabe.
+5. Testbild ausschalten. **Alles schwarz** schaltet die Ausgänge vorübergehend dunkel. Esc schließt ein Ausgabefenster, **Alle stoppen** schließt die ganze Gruppe. Im Browser können Pop-up-Berechtigungen nötig sein.
+
+Alle Ausgänge verwenden die gemeinsame Uhr. Jedes Fenster rendert seine eigene Gesamtfläche, daher steigt die GPU-Last mit Auflösung und Anzahl der Ausgänge. Die Korrekturen gelten für die Live-Ausgabe. Der Videoexport schreibt weiterhin das gesamte Design ohne Projektionskorrektur.
+
 ## Lyrics für Resolume
 
 In der Desktop-App oder bei laufendem lokalem Server öffnet **Lyrics öffnen** ein zweites Fenster. Das Loop-Studio bleibt bedienbar.
@@ -33,6 +65,14 @@ In der Desktop-App oder bei laufendem lokalem Server öffnet **Lyrics öffnen** 
 5. **Exportieren** schreibt unter Exporte die gewählten Ebenen zusammen oder einzeln, die Cue-Liste als CSV und das Projekt. Für transparenten Text blende den Hintergrund aus oder exportiere die Ebenen einzeln. ProRes 4444 und PNG unterstützen Transparenz. HAP Alpha benötigt ein passendes ffmpeg. Die MP4-Vorschau enthält auf Wunsch das geladene Audio und wird nur für die Gesamtausgabe erzeugt.
 
 **System prüfen** zeigt verfügbare Formate und optionale Programme an. Für den YouTube-Import werden yt-dlp und Deno benötigt, für Texterkennung Tesseract mit passendem Sprachpaket. Verwende nur Inhalte, für die du die nötigen Rechte hast. Den Datenordner im Browserbetrieb kannst du über `LZ_LOOPS_LYRICS_DATA` einstellen.
+
+## Audio-Timing und Live-Untertitel
+
+In **Lyrics → Audio-Timing** wählst du eine gespeicherte Tonspur über das zuvor geladene Projektaudio. Die Erkennung läuft lokal. Für bestehende Texte wähle eine Ebene, die Warteschlange oder füge pro Einblendung eine Zeile ein. Alternativ erzeugt **Aus Audio transkribieren** neue Phrasen. Sprache wählen, **Audio analysieren**, dann zum Anhören auf die Zeilen klicken. Der Vorlauf verschiebt den Einsatz nach vorne. Der Nachlauf verlängert die Anzeige bis höchstens zur nächsten Zeile. Unsichere Wortzuordnungen sind mit „Prüfen“ markiert. Du kannst als SRT speichern oder eine neue Spur übernehmen. Die alte bleibt im Projekt ausgeblendet.
+
+**Live-Untertitel** liest nach Klick auf Starten ein Mikrofon oder Audiointerface. Eine Eingangsberechtigung kann nötig sein. Die Erkennung verarbeitet kurze, überlappende Abschnitte lokal und zeigt sie nach einigen Sekunden an. Wähle **Ausgabefenster** für eine separate schwarze Fläche oder schalte die Einblendung in den Loop-Ausgängen zu. Bei Überlast kann die Erkennung Abschnitte verwerfen. Vor einer weiteren Aufnahme die aktuelle Mitschrift als SRT speichern. Das Schließen des Dialogs stoppt das Mikrofon.
+
+Beide Funktionen benötigen separat installiertes whisper.cpp mit `whisper-cli` sowie ein mehrsprachiges GGML-Modell unter `~/.cache/whisper-cpp/`, etwa `ggml-base.bin` für Live und `ggml-large-v3-turbo.bin` für Dateien. Auf dem Mac werden auch vorhandene Modelle von LZ Streamer erkannt. Eigene Pfade kannst du über `LZ_LOOPS_WHISPER`, `LZ_LOOPS_WHISPER_MODEL` und `LZ_LOOPS_LIVE_MODEL` festlegen. Bei mehrstimmigem Gesang oder lauter Begleitung die Worterkennung und die Einsätze gegenhören.
 
 ## Nahtlos, Bild für Bild
 

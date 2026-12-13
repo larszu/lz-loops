@@ -62,6 +62,8 @@
   <div class="ly-tlbar">
     <button class="btn" id="bAudio">Audio laden</button><input type="file" id="fAudio" accept="audio/*,video/*" hidden>
     <button class="btn" id="bYtAudio" title="Audio über eine YouTube-Adresse laden">Audio von YouTube</button>
+    <button class="btn" id="bTiming">Audio-Timing</button>
+    <button class="btn" id="bLive">Live-Untertitel</button>
     <button class="btn" id="bImport">Lyrics importieren</button>
     <span class="ly-sep"></span>
     <button class="btn ghost" id="bAddText">Text-Ebene hinzufügen</button><button class="btn ghost" id="bAddBg">Hintergrund hinzufügen</button>
@@ -77,6 +79,35 @@
     <div id="tlCanvasWrap" class="ly-tlcanvas"><canvas id="tlc"></canvas></div>
   </div>
 </section>
+
+<dialog id="dTiming" class="ly-dialog">
+<h2>Text am Audio ausrichten</h2>
+<p class="hinweis">Whisper erkennt die Wörter lokal. Du erhältst eine neue Textspur. Die bisherige Spur bleibt erhalten und wird ausgeblendet.</p>
+<div class="zeile">
+<label class="feld klein">Textquelle<select id="timing-source"></select></label>
+<label class="feld klein">Sprache<select id="timing-lang"><option value="auto">Automatisch</option><option value="de">Deutsch</option><option value="en">Englisch</option><option value="fr">Französisch</option><option value="es">Spanisch</option><option value="it">Italienisch</option><option value="nl">Niederländisch</option><option value="pl">Polnisch</option></select></label>
+</div>
+<textarea id="timing-lines" rows="5" placeholder="Eine Zeile pro Einblendung"></textarea>
+<div class="zeile"><label>Vorlauf (ms) <input type="number" class="ly-zahl" id="timing-lead" min="-2000" max="2000" step="40" value="120"></label>
+<label>Nachlauf (ms) <input type="number" class="ly-zahl" id="timing-tail" min="0" max="3000" step="40" value="280"></label>
+<label>Zeichen <input type="number" class="ly-zahl" id="timing-max" min="10" max="100" value="32"></label></div>
+<p id="timing-status" role="status"></p><ol id="timing-results"></ol>
+<div class="dialog-aktionen ly-umbruch">
+<button class="btn ghost" id="timing-close">Schließen</button><button class="btn" id="timing-run">Audio analysieren</button>
+<button class="btn" id="timing-srt" disabled>SRT speichern</button>
+<button class="btn primaer" id="timing-use" disabled>Spur übernehmen</button></div>
+</dialog>
+<dialog id="dLive" class="ly-dialog">
+<h2>Live-Untertitel</h2>
+<p class="hinweis">Lokale Erkennung mit Whisper. Das Mikrofon wird erst mit „Starten“ aktiviert. Die Erkennung braucht einige Sekunden. Beim Schließen endet die Aufnahme.</p>
+<label class="feld">Quelle<select id="live-device"><option value="">Standardmikrofon</option></select></label>
+<label class="feld">Sprache<select id="live-lang"></select></label>
+<progress id="live-meter" max="1" value="0" aria-label="Eingangspegel"></progress>
+<div id="live-text" aria-live="polite">Bereit</div>
+<p id="live-status" role="status"></p>
+<label class="ly-klein"><input type="checkbox" id="live-overlay"> Untertitel auch über den Loop-Ausgängen anzeigen</label>
+<div class="dialog-aktionen ly-umbruch"><button class="btn ghost" id="live-close">Schließen</button><button class="btn" id="live-save" disabled>SRT speichern</button><button class="btn" id="live-window">Ausgabefenster</button><button class="btn primaer" id="live-start">Starten</button></div>
+</dialog>
 
 <dialog id="dImport" class="ly-dialog">
   <h2>Lyrics importieren</h2>

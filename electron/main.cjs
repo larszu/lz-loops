@@ -1,6 +1,6 @@
 // LZ Loops – Desktop-App: startet den Server auf einem freien Port und zeigt das Studio.
 'use strict';
-const { app, BrowserWindow, shell, Menu } = require('electron');
+const { app, BrowserWindow, shell, Menu, screen } = require('electron');
 const fs = require('node:fs');
 const path = require('node:path');
 const { createServer } = require('./server.cjs');
@@ -36,6 +36,15 @@ function createWindow() {
         backgroundColor: '#1E1F23', title: 'LZ Loops · Lyrics',
       } };
     }
+    if (url.startsWith(base + 'ausgabe.html?')) {
+      const params = new URL(url).searchParams;
+      const display = screen.getAllDisplays().find(d => String(d.id) === params.get('display'));
+      const bounds = display ? display.bounds : {width:960, height:540};
+      return { action:'allow', overrideBrowserWindowOptions:{
+        ...bounds, frame:!display, backgroundColor:'#000000', autoHideMenuBar:true,
+        webPreferences:{backgroundThrottling:false, contextIsolation:true, sandbox:true},
+      }};
+    }
     if (url === base + 'ausgabe.html') {
       // Ausgabefenster für den zweiten Bildschirm
       return { action: 'allow', overrideBrowserWindowOptions: { width: 960, height: 540, backgroundColor: '#000000', autoHideMenuBar: true, title: 'LZ Loops · Ausgabe' } };
@@ -44,6 +53,19 @@ function createWindow() {
     return { action: 'deny' };
   });
   win.webContents.on('will-navigate', (e, url) => { if (!url.startsWith(base)) { e.preventDefault(); if (/^https?:/.test(url)) shell.openExternal(url); } });
+  win.webContents.on('did-create-window', (child, {url}) => {
+    if(url===base+'lyrics.html'){
+      child.webContents.setWindowOpenHandler(({url:target})=>target===base+'captions.html'
+        ? {action:'allow',overrideBrowserWindowOptions:{autoHideMenuBar:true,backgroundColor:'#000000'}}
+        : {action:'deny'});
+      child.webContents.setBackgroundThrottling(false);
+    }
+    if (!url.startsWith(base + 'ausgabe.html')) return;
+    child.webContents.on('before-input-event', (event, input) => {
+      if (input.key === 'Escape' && input.type === 'keyDown') { event.preventDefault(); child.close(); }
+    });
+    win.once('closed', () => { if (!child.isDestroyed()) child.close(); });
+  });
   win.loadURL(base);
   win.on('closed', () => { win = null; });
 }
@@ -56,7 +78,10 @@ app.whenReady().then(() => {
   const outDir = path.join(app.getPath('videos'), 'LZ Loops');
   const lyricsDir = path.join(app.getPath('documents'), 'LZ Loops', 'Lyrics');
   const reveal = (p) => { if (fs.existsSync(p) && fs.statSync(p).isFile()) shell.showItemInFolder(p); else shell.openPath(p); };
-  const server = createServer({ outDir, ffmpeg: ffmpegPath(), reveal, lyricsDir });
+  const displays = () => screen.getAllDisplays().map((d,i)=>({
+    id:String(d.id), name:`${i+1} · ${d.label || 'Monitor'} · ${d.size.width} × ${d.size.height}${d.id===screen.getPrimaryDisplay().id?' (Hauptbildschirm)':''}`,
+  }));
+  const server = createServer({ displays, outDir, ffmpeg: ffmpegPath(), reveal, lyricsDir });
   // Chromium speichert Designs pro Origin. Den zufälligen Port nach Möglichkeit wiederverwenden.
   const portFile = path.join(app.getPath('userData'), 'studio-port');
   let port = 0;

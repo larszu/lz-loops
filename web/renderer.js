@@ -8,7 +8,7 @@ const VERT = `#version 300 es
 void main(){ vec2 p=vec2((gl_VertexID<<1)&2, gl_VertexID&2); gl_Position=vec4(p*2.0-1.0,0.0,1.0); }`;
 
 const UNIFORMS = ['u_res', 'u_phase', 'u_seed', 'u_col', 'u_ncol', 'u_finish', 'u_famount', 'u_text', 'u_hastext',
-  'u_media', 'u_mediaRes', ...PARAMS.map((p) => 'u_' + p.key)];
+  'u_media', 'u_mediaRes', 'u_drift', ...PARAMS.map((p) => 'u_' + p.key)];
 const CAM_UNIFORMS = ['u_src', 'u_res', 'u_srcRes', 'u_t', 'u_dur', 'u_frame', 'u_seed', 'u_asp', 'u_roomCol', 'u_text', 'u_hastext',
   ...CAM_PARAMS.map((p) => 'u_' + p.key)];
 
@@ -198,6 +198,7 @@ export class Renderer {
     gl.activeTexture(gl.TEXTURE2);
     gl.bindTexture(gl.TEXTURE_2D, this.mediaTex);
     gl.uniform1i(loc.u_media, 2);
+    gl.uniform1f(loc.u_drift, state.drift || 0);
     gl.uniform2f(loc.u_mediaRes, this.mediaSize[0], this.mediaSize[1]);
     gl.activeTexture(gl.TEXTURE0);
     gl.drawArrays(gl.TRIANGLES, 0, 3);

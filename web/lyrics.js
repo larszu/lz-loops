@@ -1,3 +1,5 @@
+import { setupSpeech } from './speech.js';
+import { savedSource } from './create.js';
 // LZ Loops · Lyrics – Timeline-Editor für Songtexte als transparente Ebenen in Resolume.
 // Herkunft: Lyrics Studio (resolume-lyrics). Neu hier: Loops aus dem Studio als Hintergrund,
 // Bilder werden im Browser zusammengesetzt und über den lokalen Server an ffmpeg gegeben.
@@ -50,7 +52,7 @@ function setOnline(v) {
 }
 async function api(p, opts = {}) {
   let r;
-  try { r = await fetch(API + p, opts); } catch { setOnline(false); throw new Error('Keine Verbindung zum Server. Läuft LZ Loops noch?'); }
+  try { r = await fetch(API + p, opts); } catch (e) { if (opts.signal?.aborted) throw e; setOnline(false); throw new Error('Keine Verbindung zum Server. Läuft LZ Loops noch?'); }
   setOnline(true);
   let d; try { d = await r.json(); } catch { throw new Error('Unerwartete Antwort vom Server (HTTP ' + r.status + ')'); }
   if (!r.ok || d.error) throw Object.assign(new Error(d.error || (d.errors || []).join('\n') || 'HTTP ' + r.status), { data: d });
@@ -118,19 +120,22 @@ let colors = null;
 let saveT = 0, autoT = 0;
 function persist() {
   clearTimeout(saveT); saveT = setTimeout(() => { try { localStorage.setItem('lyricstudio', JSON.stringify(P)); } catch { /* voll */ } }, 400);
-  clearTimeout(autoT); autoT = setTimeout(() => { postJSON('/save', { name: '_autosave', project: P }).catch(() => {}); }, 4000);
+  clearTimeout(autoT);
+  P.recoveryId ||= uid();
+  const name = '_autosave_' + location.port + '_' + P.recoveryId;
+  autoT = setTimeout(() => { postJSON('/save', { name, project: P }).catch(() => toast('Automatische Sicherung fehlgeschlagen. Bitte Projekt als Datei herunterladen.', 7000)); }, 4000);
 }
 function commit() { hist.push(JSON.stringify(P)); if (hist.length > 200) hist.shift(); redo.length = 0; }
 function undo() { if (!hist.length) return; redo.push(JSON.stringify(P)); P = JSON.parse(hist.pop()); afterLoad(); }
 function redoF() { if (!redo.length) return; hist.push(JSON.stringify(P)); P = JSON.parse(redo.pop()); afterLoad(); }
-function afterLoad() {
+function afterLoad(save = true) {
   if (P.audio) loadAudioRef(); else if (audioFile) unloadAudio();
   setTimeout(() => ensureFontsUsed(), 0);
   P.guides = P.guides || []; P.markers = P.markers || []; P.fonts = P.fonts || []; P.queue = P.queue || [];
   if (!P.layers.find((l) => l.id === sel.layer)) sel.layer = P.layers[0]?.id;
   if (sel.clip && !findClip(sel.clip)) sel.clip = null;
   $('#pname').value = P.name || '';
-  sizePreview(); loadFonts(); clipCache.clear(); changed(true);
+  sizePreview(); loadFonts(); clipCache.clear(); changed(true, save);
 }
 const layerById = (id) => P.layers.find((l) => l.id === id);
 function findClip(id) { for (const l of P.layers) { const c = l.clips.find((c) => c.id === id); if (c) return [l, c]; } return null; }
@@ -166,6 +171,8 @@ function drawLoop(ctx, W, H, st, clip, tt) {
   const ph = ((((tt ?? clip.start) - clip.start) / s.duration) % 1 + 1) % 1;
   const key = textKey(s, W, H);
   if (key !== glr.textKey) glr.setText(drawText(document.createElement('canvas'), s.text, W, H, s.colors), key);
+  const media=s.source==='media'?getImg(st.image):null;
+  if(media!==glr.media)glr.setMedia(media);
   glr.draw(s, ph, W, H, Math.floor(ph * frameCount(s)));
   ctx.drawImage(glCanvas, 0, 0, W, H);
 }
@@ -753,8 +760,9 @@ document.querySelectorAll('#inspector nav button').forEach((b) => { b.onclick = 
 
 // ======================================================================= Allgemein
 let inspT = 0;
-function changed(full) {
-  persist(); drawPreview(); drawTimeline();
+function changed(full, save = true) {
+  if (save) persist();
+  drawPreview(); drawTimeline();
   if (full) { sizeTimeline(); drawTimeline(); renderHeads(); updQueue(); clearTimeout(inspT); renderInspector(); }
   else {
     clearTimeout(inspT);
@@ -770,19 +778,21 @@ $('#bAddText').onclick = () => {
   const l = { id: uid(), name: 'Text ' + n, type: 'text', visible: true, export: true, opacity: 100, style: { ...TEXT_STYLE, y: 75 }, clips: [] };
   P.layers.unshift(l); sel.layer = l.id; tab = 'layer'; changed(true);
 };
-function studioDesign() {
+function studioDesign(allowArt=false) {
   const raw = localStorage.getItem('lz-loops-state');
   if (!raw) return toast('Öffne zuerst ein Design im Loop-Studio.');
   const design = sanitize(JSON.parse(raw));
-  if (design.source === 'media') return toast('Wähle im Studio einen Look. Lokale Bilder und Videos sind nicht im Loop-Code enthalten.', 7000);
+  if (design.source === 'media' && !(allowArt && design.artId)) return toast('Wähle im Studio einen Look. Lokale Bilder und Videos sind nicht im Loop-Code enthalten.', 7000);
   return design;
 }
-$('#bLoop').onclick = () => {
-  const design = studioDesign();
+$('#bLoop').onclick = async () => {
+  const design = studioDesign(true);
   if (!design) return;
+  const image=design.source==='media'?await savedSource(design.artId).catch(()=>null):'';
+  if(design.source==='media'&&!image)return toast('Hintergrund nicht mehr verfügbar.');
   commit();
   const layer = { id: uid(), name: design.name, type: 'bg', visible: true, export: true, opacity: 100,
-    style: { ...BG_STYLE, bgType: 'loop', loop: encodeCode(design), fadeIn: 0, fadeOut: 0 }, clips: [] };
+    style: { ...BG_STYLE, bgType: 'loop', image, loop: encodeCode(design), fadeIn: 0, fadeOut: 0 }, clips: [] };
   const firstBg = P.layers.findIndex(l => l.type === 'bg');
   P.layers.splice(firstBg < 0 ? P.layers.length : firstBg, 0, layer);
   sel = { layer: layer.id, clip: newClip(layer, 0, P.duration).id };
@@ -831,7 +841,7 @@ $('#bOpen').onclick = async () => {
     const items = [...r.items.filter((i) => !i.name.startsWith('_')), ...r.items.filter((i) => i.name.startsWith('_'))];
     for (const it of items) {
       const li = document.createElement('li'); li.tabIndex = 0; li.setAttribute('role', 'button');
-      li.innerHTML = '<span class="grow">' + esc(it.name) + (it.name === '_autosave' ? ' <span class="dim">(automatisch gesichert)</span>' : '') + '</span>' + (it.kind === 'vorlage' ? '<span class="art">Vorlage</span>' : '');
+      li.innerHTML = '<span class="grow">' + esc(it.name) + (it.name.startsWith('_autosave') ? ' <span class="dim">(automatisch gesichert)</span>' : '') + '</span>' + (it.kind === 'vorlage' ? '<span class="art">Vorlage</span>' : '');
       const go = async () => { try { const pr = await api('/project?kind=' + it.kind + '&file=' + encodeURIComponent(it.file)); d.close(); openProjectData(pr); } catch (e) { note('Öffnen', e.message); } };
       li.onclick = go; li.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } };
       list.appendChild(li);
@@ -1104,6 +1114,7 @@ $('#bSys').onclick = async () => {
     out.innerHTML = '<table>' +
       rowh(r.ffmpeg, 'ffmpeg', r.ffmpeg ? 'vorhanden' : null, 'Die App bringt ffmpeg mit; im Browserbetrieb: <code>brew install ffmpeg</code>') +
       Object.entries(c).map(([, v]) => rowh(v.available, v.label, v.available ? 'ja' : 'nein', v.label.startsWith('HAP') ? 'ffmpeg ohne HAP (snappy) – ProRes 4444 und PNG gehen trotzdem' : '')).join('') +
+      rowh(r.speech, 'Whisper · Audio-Timing', r.speech ? 'bereit' : null, 'whisper-cli und GGML-Modell unter ~/.cache/whisper-cpp einrichten') +
       rowh(!!r.yt_dlp, 'yt-dlp (YouTube)', r.yt_dlp, "<code>brew install yt-dlp</code> oder <code>pip install -U 'yt-dlp[default]'</code>") +
       rowh(!!r.deno, 'Deno (YouTube-JavaScript)', r.deno, 'für YouTube nötig: <code>brew install deno</code>') +
       rowh(!!r.tesseract, 'Tesseract (Texterkennung)', r.tesseract, 'optional: <code>brew install tesseract tesseract-lang</code>') +
@@ -1114,11 +1125,28 @@ $('#sysClose').onclick = () => $('#dSys').close();
 setInterval(() => fetch(API + '/ping', { cache: 'no-store' }).then((r) => setOnline(r.ok)).catch(() => setOnline(false)), 4000);
 window.addEventListener('beforeunload', () => { try { localStorage.setItem('lyricstudio', JSON.stringify(P)); } catch { /* voll */ } });
 
+setupSpeech({
+  project:()=>P, selected:()=>sel.layer, api, postJSON, runJob, seek,
+  pause:()=>{if(playing)play();},
+  apply:(rows,original)=>{
+    if(!rows.length)return;
+    commit();
+    const layer={id:uid(),name:'Audio-Timing',type:'text',visible:true,export:true,opacity:100,
+      style:{...TEXT_STYLE,...original?.style},clips:[]};
+    if(original){original.visible=false;original.export=false;}
+    layer.clips=rows.map(({text,start,end,review})=>({id:uid(),text,start,end,review,fadeIn:0,fadeOut:0}));
+    P.layers.unshift(layer);P.duration=Math.max(P.duration,rows.at(-1).end);
+    sel={layer:layer.id,clip:layer.clips[0].id};tab='clip';scrollX=Math.max(0,rows[0].start-1);
+    seek(rows[0].start);changed(true);
+    toast('Neue Spur übernommen. Rückgängig holt den vorherigen Stand zurück.');
+  }
+});
+
 // ======================================================================= Start
 applyTheme(localStorage.getItem('lz-loops-theme') || 'auto');
 setOnline(true);
 document.fonts.addEventListener('loadingdone', () => { clipCache.clear(); drawPreview(); });
 setInterval(() => { ensureFontsUsed(); }, 3000);
 window.LS = { get P() { return P; }, set P(v) { P = v; afterLoad(); layout(); }, seek, tap, play, renderClip, secToTc };
-afterLoad(); layout();
-document.fonts.ready.then(() => { clipCache.clear(); layout(); changed(true); });
+afterLoad(false); layout();
+document.fonts.ready.then(() => { clipCache.clear(); layout(); changed(true, false); });

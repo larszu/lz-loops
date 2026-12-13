@@ -160,10 +160,13 @@ void main(){
 
 // Eigenes Bild oder Video als Quelle (füllend eingepasst); Finishes und Bildregler wirken weiter.
 export const MEDIA_BODY = /* glsl */ `
+uniform float u_drift;
 vec3 look(vec2 p, vec2 uv){
   float a=u_res.x/u_res.y, m=u_mediaRes.x/max(u_mediaRes.y,1.0);
   vec2 s=a>m?vec2(1.0,m/a):vec2(a/m,1.0);
-  vec2 c=(uv-0.5)*s+0.5;
+  float t=TAU*fract(u_phase);
+  vec2 d=vec2(sin(t+uv.y*3.0),cos(t+uv.x*2.0));
+  vec2 c=((uv-0.5)*(1.0-0.11*u_drift)+0.048*u_drift*d)*s+0.5;
   return texture(u_media, vec2(c.x,1.0-c.y)).rgb;
 }`;
 

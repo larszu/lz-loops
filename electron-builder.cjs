@@ -33,6 +33,7 @@ module.exports = {
   afterPack,
   mac: {
     extraResources: resources('mac'),
+    extendInfo: { NSMicrophoneUsageDescription: 'LZ Loops verwendet das gewählte Mikrofon für lokale Live-Untertitel.' },
     category: 'public.app-category.video',
     target: [{ target: 'dmg', arch: ['arm64'] }, { target: 'zip', arch: ['arm64'] }],
     identity: signed ? undefined : '-',

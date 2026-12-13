@@ -1,3 +1,5 @@
+import { setupWall } from './wall.js';
+import { setupCreator, savedImage } from './create.js';
 import { LOOKS, PALETTES, PARAMS, FINISHES, TEXTSTYLES } from './looks.js';
 import { Renderer } from './renderer.js';
 import { CAM_PARAMS, CAM_GROUPS, CAM_PRESETS, CAM_FORMATS, applyCamPreset, camDefaults } from './displaycam.js';
@@ -39,7 +41,7 @@ let saveTimer = 0;
 function changed(rebuildThumbs = false) {
   clearTimeout(saveTimer);
   saveTimer = setTimeout(() => localStorage.setItem(STORE, JSON.stringify(state)), 200);
-  LIVE.postMessage({ state });
+  LIVE.postMessage({ state, playing, pausedPhase });
   syncUi();
   if (rebuildThumbs) queueThumbs();
 }
@@ -79,6 +81,7 @@ function frame() {
     const ph = currentPhase();
     try {
       renderer.draw(state, ph, w, h, Math.floor(ph * frameCount(state)));
+      updateWall(canvas);
     } catch (e) {
       toast(e.message);
       console.error(e);
@@ -93,11 +96,13 @@ function frame() {
 $('#play').onclick = () => {
   if (playing) { pausedPhase = currentPhase(); playing = false; } else playing = true;
   $('#play').textContent = playing ? '❚❚' : '▶';
+  LIVE.postMessage({state,playing,pausedPhase});
   $('#play').setAttribute('aria-label', playing ? 'Pause' : 'Abspielen');
 };
 $('#phase').oninput = (e) => {
   playing = false;
   pausedPhase = Number(e.target.value);
+  LIVE.postMessage({state,playing,pausedPhase});
   $('#play').textContent = '▶';
 };
 
@@ -252,6 +257,17 @@ function setMedia(el, name) {
     ? `${name}: Video, ${fmt.format(el.duration || 0)} s. Es läuft im Loop-Takt; Loop-Länge = Videolänge macht es nahtlos.`
     : `${name}: Bild`;
 }
+const updateWall=setupWall(()=>state);
+setupCreator(()=>state,(img,id)=>{
+  setMedia(img,'Eigener Hintergrund');
+  state.artId=id; state.drift=.55; state.source='media'; changed();
+});
+$('#drift').oninput=e=>{state.drift=+e.target.value;changed();};
+async function restoreMedia(s) {
+  if(!s.artId) { if(s.source==='media')s.source='look'; return; }
+  try { const img=await savedImage(s.artId); if(state===s)setMedia(img,'Eigener Hintergrund'); }
+  catch(e) { s.source='look';toast(e.message); }
+}
 $('#quelle-look').onclick = () => { state.source = 'look'; changed(); };
 $('#quelle-datei').onclick = () => (media ? (state.source = 'media', changed()) : $('#datei').click());
 $('#datei').onchange = async (e) => {
@@ -270,6 +286,7 @@ $('#datei').onchange = async (e) => {
       el.src = url;
       await el.decode();
     }
+    delete state.artId; state.drift=0;
     setMedia(el, f.name);
     state.source = 'media';
     changed();
@@ -329,6 +346,8 @@ function syncUi() {
   $('#cam-format').value = String(state.cam.format);
   $('#cam-raum').value = state.cam.roomColor;
   if (state.source === 'media' && !media) state.source = 'look';
+  $('#drift-label').hidden = state.source !== 'media' || !(media instanceof HTMLImageElement);
+  $('#drift').value=state.drift||0;
   $('#quelle-look').setAttribute('aria-pressed', String(state.source !== 'media'));
   $('#quelle-datei').setAttribute('aria-pressed', String(state.source === 'media'));
   document.querySelectorAll('.karte').forEach((k) => { k.disabled = state.source === 'media'; });
@@ -356,7 +375,7 @@ function renderDesigns() {
     li.innerHTML = `<span class="grow"></span><button class="btn ghost">Laden</button><button class="btn ghost">Entfernen</button>`;
     li.querySelector('.grow').textContent = d.name;
     const [laden, weg] = li.querySelectorAll('button');
-    laden.onclick = () => { state = sanitize(d); renderColors(); changed(true); toast(`„${d.name}“ geladen`); };
+    laden.onclick = async () => { state = sanitize(d); await restoreMedia(state); renderColors(); changed(true); toast(`„${d.name}“ geladen`); };
     weg.onclick = () => {
       const all = designs();
       const [removed] = all.splice(i, 1);
@@ -415,7 +434,7 @@ $('#ausgabe').onclick = () => {
   localStorage.setItem(STORE, JSON.stringify(state));
   window.open('ausgabe.html', 'lz-loops-ausgabe', 'popup,width=960,height=540');
 };
-LIVE.onmessage = (e) => { if (e.data?.hello) LIVE.postMessage({ state }); };
+LIVE.onmessage = (e) => { if (e.data?.hello) LIVE.postMessage({ state, playing, pausedPhase }); };
 
 // ---------- Ausgeben ----------
 async function refreshServer() {
@@ -599,11 +618,12 @@ function toast(msg, action, fn) {
 
 // ---------- Tastatur ----------
 document.addEventListener('keydown', (e) => {
-  if (e.target.closest('input, textarea, select')) return;
+  if (document.querySelector('dialog[open]') || e.target.closest('input, textarea, select')) return;
   if (e.code === 'Space') { e.preventDefault(); $('#play').click(); }
 });
 
 // Start
+await restoreMedia(state);
 await document.fonts.load('700 40px "Public Sans"').catch(() => {});
 renderColors();
 renderDesigns();

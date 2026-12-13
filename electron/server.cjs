@@ -9,6 +9,7 @@ const os = require('node:os');
 const path = require('node:path');
 const crypto = require('node:crypto');
 const { spawn, spawnSync } = require('node:child_process');
+const images = require('./images.cjs');
 const { createLyrics } = require('./lyrics.cjs');
 
 const VERSION = require('../package.json').version;
@@ -56,7 +57,7 @@ function defaultOutDir() {
   return path.join(os.homedir(), process.platform === 'win32' ? 'Videos' : 'Movies', 'LZ Loops');
 }
 
-function createServer({ webDir = path.join(__dirname, '..', 'web'), outDir = defaultOutDir(), ffmpeg = 'ffmpeg', reveal, lyricsDir } = {}) {
+function createServer({ webDir = path.join(__dirname, '..', 'web'), outDir = defaultOutDir(), ffmpeg = 'ffmpeg', reveal, lyricsDir, displays = () => [] } = {}) {
   let encoders = null;
   function getEncoders() {
     if (encoders) return encoders;
@@ -182,6 +183,22 @@ function createServer({ webDir = path.join(__dirname, '..', 'web'), outDir = def
         return send(res, 403, { error: 'Nur lokale Anfragen aus dem Studio sind erlaubt' });
       }
       const url = new URL(req.url, 'http://x');
+      if (req.method === 'GET' && url.pathname === '/api/displays') return send(res, 200, displays());
+      if (req.method === 'GET' && url.pathname === '/api/images') return send(res, 200, images.options());
+      if (req.method === 'POST' && url.pathname === '/api/images') {
+        if (req.headers.origin !== 'http://' + host || req.headers['content-type'] !== 'application/json')
+          return send(res, 403, {error:'Nur aus dem Studio möglich.'});
+        const controller = new AbortController();
+        res.on('close', () => controller.abort());
+        const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(180000)]);
+        try {
+          const spec = JSON.parse((await readBody(req, 8000000)).toString());
+          const image = await images.generate(spec, fetch, signal);
+          return send(res, 200, {image});
+        } catch (e) {
+          return send(res, 400, {error:signal.aborted ? 'Zeitlimit erreicht.' : e instanceof TypeError ? 'Anbieter nicht erreichbar. Verbindung prüfen.' : e instanceof SyntaxError ? 'Ungültige Antwort.' : e.message});
+        }
+      }
       if (url.pathname.startsWith('/api/lyrics/')) return await lyrics.handle(req, res, url);
       if (req.method === 'GET' && url.pathname === '/api/diag') return send(res, 200, diag());
       if (req.method === 'GET') return serveStatic(req, res, url.pathname);
