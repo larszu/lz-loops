@@ -148,7 +148,8 @@ try {
     if (await box.isEnabled()) await box.setChecked(await box.getAttribute('value') === 'png_seq');
   }
   await lyrics.check('#exCombined');
-  await lyrics.click('#exGo');
+  // Software-WebGL kann bereits beim Klick länger als 30 s für die ersten Frames brauchen.
+  await lyrics.click('#exGo', { timeout: 180000 });
   await lyrics.waitForFunction(() => !document.querySelector('#exGo').disabled && document.querySelector('#exMsg').textContent,
     null, { timeout: 180000 }).catch(async e => {
       throw new Error(e.message + ' – Lyrics: ' + await lyrics.textContent('#exMsg') + ' / ' + errors.join(', '));
