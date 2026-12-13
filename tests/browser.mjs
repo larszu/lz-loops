@@ -91,6 +91,8 @@ try {
   execFileSync('ffmpeg', ['-loglevel', 'error', '-f', 'lavfi', '-i', 'color=c=red:s=64x36', '-frames:v', '1', png]);
   await page.setInputFiles('#datei', png);
   await page.waitForFunction(() => document.querySelector('#quelle-datei').getAttribute('aria-pressed') === 'true');
+  // changed() speichert die Quelle zeitversetzt (200 ms).
+  await page.waitForFunction(() => JSON.parse(localStorage.getItem('lz-loops-state'))?.source === 'media');
   const red = await page.evaluate(async () => {
     const { Renderer } = await import('./renderer.js');
     const st = JSON.parse(localStorage.getItem('lz-loops-state') || 'null');
