@@ -1,0 +1,737 @@
+/* Shared studio chrome. Keep video, canvas colours and output windows independent. */
+:root {
+  --surface-0: light-dark(#eef1f6, #10151e);
+  --surface-1: light-dark(#fff, #19212e);
+  --surface-2: light-dark(#e9eef5, #242f40);
+  --text-muted: light-dark(#516179, #b3c1d5);
+  --accent: light-dark(#234d84, #a5ccff);
+  --accent-text: light-dark(#fff, #0c2644);
+  --line: light-dark(#dce3ed, #303e51);
+  --line-strong: light-dark(#becadb, #495d75);
+  --focus: light-dark(#115aba, #94c8ff);
+  --radius-l: 16px;
+  --shadow-2: 0 2px 6px #091a3210, 0 8px 26px #091a3206;
+  --gutter: clamp(10px, 1.4vw, 22px);
+}
+[hidden] {
+  display: none !important;
+}
+body {
+  background-image: none;
+}
+body:has(dialog[open]) {
+  overflow: hidden;
+}
+body :is(button, input, select, textarea, summary, a):focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+:is(button, a, summary) {
+  touch-action: manipulation;
+}
+input,
+select,
+textarea,
+fieldset,
+.seite,
+.buehne,
+.feld,
+.dialog-content > * {
+  min-width: 0;
+}
+input,
+select,
+textarea,
+.feld,
+button {
+  max-width: 100%;
+}
+button:not(:disabled),
+summary {
+  cursor: pointer;
+}
+.btn,
+.btn.primaer,
+.chip {
+  border-radius: 9px;
+  box-shadow: none;
+  padding-inline: 12px;
+}
+.btn.primaer:hover {
+  background: color-mix(in oklab, var(--accent), var(--accent-text) 8%);
+}
+.btn:disabled {
+  pointer-events: auto;
+}
+.glyph,
+.btn .glyph {
+  display: block;
+  width: 18px;
+  height: 18px;
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.75;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  pointer-events: none;
+}
+.btn:has(.glyph),
+.schritte [data-step] {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  gap: 7px;
+}
+.kopf {
+  padding-inline: var(--gutter);
+  background: var(--surface-1);
+  gap: 10px;
+  backdrop-filter: none;
+}
+.kopf .name {
+  background: var(--surface-0);
+  border-radius: 8px;
+  font-size: 0.9rem;
+  min-height: var(--control-h);
+  flex-basis: 130px;
+}
+.kopf .produkt {
+  border-left: 1px solid var(--line-strong);
+  padding-left: 10px;
+  letter-spacing: -0.03em;
+}
+.kopf .btn {
+  padding-inline: 10px;
+  font-size: 0.84rem;
+}
+.kopf-aktionen {
+  gap: 5px;
+}
+#bLive {
+  color: light-dark(#a32d22, #ffaca3);
+  border-color: color-mix(in srgb, currentColor 32%, transparent);
+}
+#ausgabe {
+  color: var(--accent-text);
+  background: var(--accent);
+}
+.segment,
+.segment button {
+  border-radius: 8px;
+}
+.segment button {
+  width: 34px;
+  height: 30px;
+}
+.tools:not([popover]) {
+  display: contents;
+}
+.tools-toggle .glyph {
+  stroke-width: 3;
+}
+.tools[popover] {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  top: calc(env(safe-area-inset-top) + 60px);
+  right: var(--gutter);
+  padding: 8px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  width: min(248px, 92vw);
+  max-height: calc(100dvh - 100px);
+  background: var(--surface-1);
+  box-shadow: var(--shadow-3);
+  color: var(--text);
+  overflow: auto;
+}
+.tools:popover-open {
+  display: grid;
+  gap: 4px;
+}
+.tools .segment {
+  justify-content: center;
+}
+.tools[popover] .btn {
+  text-align: left;
+  justify-content: flex-start;
+  min-height: 42px;
+}
+.tools[popover] .conn {
+  padding: 8px;
+}
+.ly-tlbar .tools[popover] {
+  inset: 50% auto auto 50%;
+  transform: translate(-50%, -50%);
+}
+.ly-tlbar .tools::backdrop {
+  background: #06112266;
+}
+@supports (position-area: bottom) {
+  .tools[popover] {
+    inset: auto;
+    position-area: bottom span-left;
+    position-try-fallbacks: flip-block;
+    margin-block: 6px;
+  }
+  .ly-tlbar .tools[popover] {
+    inset: auto;
+    transform: none;
+    position-area: top center;
+    position-try-fallbacks: flip-block, flip-inline;
+  }
+  .ly-tlbar .tools::backdrop {
+    background: transparent;
+  }
+}
+.arbeitsflaeche,
+.ly-flaeche {
+  padding: var(--gutter);
+  gap: var(--gutter);
+}
+.ly-flaeche {
+  padding-bottom: 0;
+}
+.ly-timeline {
+  margin: var(--gutter);
+  margin-bottom: max(var(--gutter), env(safe-area-inset-bottom));
+}
+.rahmen,
+.ly-pvbox {
+  background: #080c13;
+  border-radius: 12px;
+  box-shadow: inset 0 0 0 1px #ffffff12;
+}
+.rahmen {
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+}
+.transport {
+  gap: 10px;
+}
+#play,
+#bPlay {
+  background: var(--accent);
+  color: var(--accent-text);
+  border-color: transparent;
+  flex-shrink: 0;
+}
+#phase {
+  width: 0;
+}
+#meta,
+.ly-keys {
+  line-height: 1.45;
+}
+.seite {
+  padding: 0 14px 16px;
+  scroll-padding-block: 132px 20px;
+  scrollbar-width: thin;
+}
+.ly-inspector {
+  scroll-padding-top: 68px;
+}
+.schritte {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: var(--surface-1);
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  padding: 12px 0;
+  margin: 0 0 14px;
+  gap: 4px;
+}
+.schritte button {
+  padding: 6px 1px;
+  border-radius: 9px;
+  font-size: 0.8125rem;
+}
+.schritte [data-step] {
+  flex-direction: column;
+  gap: 4px;
+}
+.schritte button:hover {
+  background: var(--surface-2);
+}
+.schritte button.aktiv {
+  background: var(--accent);
+  color: var(--accent-text);
+}
+.schritte button.aktiv .glyph {
+  stroke-width: 2;
+}
+.galerie {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 136px), 1fr));
+}
+.karte {
+  position: relative;
+  background: var(--surface-0);
+  border: 1px solid var(--line);
+}
+.karte:hover {
+  border-color: var(--accent);
+}
+.karte[aria-pressed='true'] {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+.karte[aria-pressed='true']::after {
+  content: '✓';
+  position: absolute;
+  top: 7px;
+  right: 7px;
+  background: #fff;
+  color: #132747;
+  border-radius: 50%;
+  width: 22px;
+  height: 22px;
+  text-align: center;
+  font-weight: 750;
+  box-shadow: 0 1px 5px #0005;
+}
+.karte:focus-visible {
+  outline-offset: 3px;
+}
+#insp,
+.panel,
+.ly-queue,
+.dialog-content,
+.dialog-head h2 {
+  overflow-wrap: anywhere;
+}
+.ly-tlbar {
+  gap: 6px;
+  padding: 8px;
+}
+.ly-tlbar .btn {
+  padding-inline: 9px;
+}
+.ly-tlbar .ly-queue:empty {
+  display: none;
+}
+.ly-tlbar .ly-queue:not(:empty) {
+  flex: 1 1 190px;
+}
+.ly-tlbar .tools-toggle {
+  order: 1;
+}
+.ly-tlbar .ly-grow,
+.ly-tlbar label,
+.ly-tlbar .ly-queue {
+  order: 2;
+}
+.ly-tlbar .ly-sep {
+  display: none;
+}
+.ly-keys {
+  background: var(--surface-0);
+  padding-block: 6px;
+}
+.ly-tc,
+.zeit {
+  font-variant-numeric: tabular-nums;
+}
+.song-row {
+  flex-wrap: wrap;
+}
+.song-row select {
+  min-width: 75px;
+}
+.song-row .btn {
+  flex-shrink: 1;
+}
+.lyrics .ly-lead {
+  gap: 8px;
+  padding: 12px;
+  border-radius: 10px;
+}
+.ly-lead output {
+  color: var(--accent);
+}
+.ly-lead input[type='range'] {
+  margin: 0;
+  min-height: 22px;
+}
+.lyrics :is(input, textarea, select):focus-visible {
+  border-color: var(--focus);
+}
+/* Only the content scrolls. A short viewport lets the footer scroll too. */
+dialog:is(.workspace, .ly-dialog, #code-dialog) {
+  --pad: clamp(14px, 2.4vw, 24px);
+  padding: 0;
+  overflow: hidden;
+  max-width: calc(100vw - 20px);
+  max-height: calc(100dvh - 24px);
+  border: 1px solid var(--line);
+  border-radius: 18px;
+}
+dialog[open],
+dialog[open] > form {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+dialog::backdrop {
+  background: rgb(5 13 27 / 0.62);
+  backdrop-filter: blur(4px);
+}
+dialog .dialog-head,
+dialog.workspace .dialog-head {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: nowrap;
+  padding: 10px 12px 10px var(--pad);
+  border-bottom: 1px solid var(--line);
+}
+dialog .dialog-head h2 {
+  margin: 0;
+  font-size: 1.12rem;
+  letter-spacing: -0.025em;
+  line-height: 1.28;
+}
+.close-control {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  border: 1px solid transparent;
+  border-radius: 12px;
+  color: var(--text-strong);
+  background: var(--surface-2);
+}
+.close-control .glyph {
+  width: 22px;
+  height: 22px;
+}
+.close-control:hover {
+  background: var(--accent);
+  color: var(--accent-text);
+}
+.dialog-content {
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 16px var(--pad);
+  scroll-padding: 12px;
+}
+.dialog-content > :first-child {
+  margin-top: 0;
+}
+.dialog-content > :last-child {
+  margin-bottom: 0;
+}
+dialog .dialog-aktionen,
+dialog.workspace footer {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 12px var(--pad);
+  margin: 0;
+  border-top: 1px solid var(--line);
+  background: var(--surface-0);
+}
+.dialog-content :is(.wall-grid, .art-grid, .zeile) > *,
+.dialog-content label {
+  min-width: 0;
+  max-width: 100%;
+}
+.dialog-content .formate label {
+  padding: 9px;
+  border-radius: 8px;
+}
+.dialog-content .formate label:has(:checked) {
+  background: var(--accent-soft);
+}
+.dialog-content .formate legend,
+.dialog-content h3 {
+  color: var(--text-strong);
+  font-weight: 700;
+  font-size: 0.9rem;
+}
+#dTiming .feld {
+  flex: 1 1 180px;
+  align-items: stretch;
+}
+#live-text {
+  background: #0b1525;
+  line-height: 1.3;
+}
+.live-nav {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+}
+#live-routing {
+  padding: 12px;
+  background: var(--surface-0);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+#sysOut {
+  overflow: auto;
+}
+@media (min-width: 1024px) {
+  .arbeitsflaeche {
+    grid-template-columns: minmax(0, 1fr) clamp(376px, 31vw, 510px);
+  }
+  .ly-flaeche {
+    grid-template-columns: minmax(0, 1fr) clamp(360px, 29vw, 480px);
+  }
+  body.lyrics {
+    --tl-h: clamp(150px, 27dvh, 360px);
+  }
+  .ly-pvbox,
+  .rahmen {
+    min-height: 0;
+  }
+}
+@media (max-width: 1023px) {
+  body {
+    height: auto;
+  }
+  .arbeitsflaeche,
+  .ly-flaeche {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .ly-timeline,
+  .ly-flaeche,
+  .arbeitsflaeche {
+    flex: none;
+  }
+  .ly-vorschau,
+  .buehne {
+    position: sticky;
+    top: 0;
+    z-index: 4;
+    background: var(--surface-0);
+    padding-block: 6px;
+  }
+  .ly-pvbox,
+  .rahmen {
+    flex: none;
+    width: 100%;
+    aspect-ratio: 16/9;
+    min-height: 0;
+    max-height: 35dvh;
+  }
+  .seite {
+    overflow: clip;
+  }
+  .schritte {
+    position: static;
+  }
+  .ly-tlbar input[type='range'] {
+    width: 88px;
+  }
+  .ly-keys {
+    display: none;
+  }
+  .ly-heads {
+    width: clamp(132px, 32vw, 200px);
+  }
+  .ly-inspector {
+    max-height: 48dvh;
+    overflow: auto;
+  }
+  .ly-inspector .schritte {
+    position: sticky;
+  }
+}
+@media (max-width: 740px) {
+  .kopf {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 8px;
+  }
+  .kopf .name {
+    min-width: 0;
+    max-width: none;
+    width: 100%;
+  }
+  .kopf-aktionen {
+    grid-column: 1/-1;
+    width: 100%;
+    display: flex;
+    gap: 4px;
+  }
+  .kopf-aktionen > .btn {
+    flex: 1;
+    padding-inline: 5px;
+    gap: 4px;
+  }
+  .ly-pvbar {
+    gap: 5px;
+    justify-content: space-between;
+  }
+  #pvInfo {
+    display: none;
+  }
+  .ly-pvbar .btn,
+  .ly-pvbar select {
+    font-size: 0.8rem;
+    padding-inline: 6px;
+  }
+  .ly-tlbar {
+    gap: 5px;
+  }
+  .ly-tlbar > .btn {
+    flex: 1 1 40%;
+  }
+  .ly-tlbar > .ly-grow {
+    display: none;
+  }
+  .ly-tlbar > label {
+    flex: 1;
+    justify-content: center;
+  }
+  .ly-tlbar .tools-toggle {
+    order: 0;
+  }
+  .ly-transport {
+    gap: 6px;
+  }
+  .schritte button {
+    font-size: clamp(0.71rem, 3.2vw, 0.82rem);
+  }
+  .seite {
+    padding-inline: 10px;
+  }
+  .ly-dialog .zeile label {
+    flex-wrap: wrap;
+  }
+  .dialog-content .formate label {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: 3px 8px;
+  }
+  .dialog-content .formate small {
+    grid-column: 2;
+  }
+  .dialog-content .formate input {
+    grid-row: 1;
+  }
+  .dialog-aktionen .btn,
+  dialog.workspace footer .btn {
+    flex: 1 1 auto;
+  }
+  #dOpen .dialog-aktionen .btn {
+    flex-basis: 44%;
+  }
+}
+@media (max-width: 470px) {
+  .kopf .logo {
+    height: 17px;
+  }
+  .kopf-aktionen > .btn .glyph:not(.tools-toggle .glyph),
+  #secs {
+    display: none;
+  }
+  .kopf-aktionen > .btn {
+    font-size: 0.79rem;
+  }
+  .kopf .tools-toggle .glyph {
+    display: none;
+  }
+  .ly-pvbar .ly-klein {
+    font-size: 0;
+    gap: 0;
+  }
+  .ly-pvbar select {
+    max-width: 125px;
+  }
+  .galerie {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .live-nav {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+  }
+  #live-clear {
+    grid-column: 1/-1;
+  }
+  .four {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .ly-heads .head {
+    padding-inline: 4px;
+  }
+  .ly-tc {
+    min-width: 0;
+    font-size: 0.95rem;
+  }
+  .ly-tlbar .btn {
+    padding-inline: 4px;
+  }
+}
+@media (max-height: 600px) {
+  .buehne,
+  .ly-vorschau,
+  .kopf {
+    position: static;
+  }
+  .ly-inspector {
+    max-height: none;
+    overflow: visible;
+  }
+  .ly-inspector .schritte {
+    position: static;
+  }
+  body.lyrics {
+    height: auto;
+    overflow: auto;
+  }
+  .ly-flaeche {
+    min-height: 350px;
+  }
+  .ly-inspector {
+    align-self: start;
+    max-height: 65dvh;
+    overflow: auto;
+  }
+  dialog[open],
+  dialog[open] > form {
+    display: block;
+    overflow: auto;
+  }
+  dialog[open] > form {
+    overflow: visible;
+  }
+  dialog .dialog-head {
+    position: sticky;
+    top: 0;
+    z-index: 3;
+    background: var(--surface-1);
+  }
+  .dialog-content {
+    overflow: visible;
+  }
+}
+@media (pointer: coarse) {
+  .btn,
+  .segment button,
+  .chip,
+  .ly-tlbar .btn,
+  .f .btn,
+  .song-row .btn,
+  .song-parts .btn {
+    min-height: 44px;
+  }
+  .segment button {
+    width: 44px;
+  }
+  input[type='range'] {
+    min-height: 32px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .btn:active,
+  .btn.primaer:hover {
+    transform: none;
+  }
+}

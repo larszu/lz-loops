@@ -1,3 +1,4 @@
+import './ui.js';
 import { setupWall } from './wall.js';
 import { setupCreator, savedImage } from './create.js';
 import { LOOKS, PALETTES, PARAMS, FINISHES, TEXTSTYLES } from './looks.js';
@@ -109,7 +110,8 @@ $('#phase').oninput = (e) => {
 // ---------- Schritte ----------
 document.querySelectorAll('.schritte button').forEach((b) => {
   b.onclick = () => {
-    document.querySelectorAll('.schritte button').forEach((x) => x.classList.toggle('aktiv', x === b));
+    document.querySelectorAll('.schritte button').forEach((x) => { x.classList.toggle('aktiv', x === b); x.setAttribute('aria-pressed', String(x === b)); });
+    document.querySelector('.seite').scrollTop = 0;
     document.querySelectorAll('.panel').forEach((p) => { p.hidden = p.dataset.panel !== b.dataset.step; });
     if (b.dataset.step === 'ausgeben') refreshServer();
   };
@@ -619,6 +621,7 @@ function toast(msg, action, fn) {
 // ---------- Tastatur ----------
 document.addEventListener('keydown', (e) => {
   if (document.querySelector('dialog[open]') || e.target.closest('input, textarea, select')) return;
+  if (e.code === 'Space' && e.target.closest('button,a,summary')) return;
   if (e.code === 'Space') { e.preventDefault(); $('#play').click(); }
 });
 

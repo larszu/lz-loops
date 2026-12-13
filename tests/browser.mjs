@@ -1,5 +1,6 @@
 // Browserprüfung: alle Looks × Finishes übersetzen, Naht prüfen (Phase 0 = Phase 1),
 // Studio bedienen und einen kurzen Export über den Server schreiben.
+import { checkLayout } from './responsive.mjs';
 import { chromium } from 'playwright';
 import { spawn, execFileSync } from 'node:child_process';
 import { mkdtempSync, readdirSync, statSync } from 'node:fs';
@@ -19,6 +20,7 @@ try {
     await new Promise((r) => setTimeout(r, 100));
   }
   const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+  await checkLayout(browser, `http://127.0.0.1:${PORT}/`);
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
@@ -135,6 +137,9 @@ try {
   lyrics.on('pageerror', e => errors.push(e.message));
   await lyrics.waitForFunction(() => window.LS);
   await lyrics.evaluate(() => { window.LS.P = { ...window.LS.P, width: 160, height: 90, duration: 0.4 }; });
+  await lyrics.click('#bLive');
+  await lyrics.click('#live-close');
+  if (await lyrics.locator('#dLive').isVisible()) fail('Live-Dialog blieb offen');
   await lyrics.click('#bLoop');
   await lyrics.waitForFunction(() => window.LS.P.layers.some(l => l.style.loop?.startsWith('LZL1.') && l.clips[0].end === 0.4));
   await lyrics.click('#bImport');

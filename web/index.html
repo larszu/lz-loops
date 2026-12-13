@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>LZ Loops</title>
 <link rel="stylesheet" href="app.css">
+<link rel="stylesheet" href="ui.css">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ccircle cx='8' cy='8' r='6' fill='%23D6402E'/%3E%3C/svg%3E">
 </head>
 <body>
@@ -16,11 +17,11 @@
   </div>
   <input id="name" class="name" aria-label="Name des Loops" maxlength="60">
   <div class="kopf-aktionen">
-    <button class="btn" id="lyrics" hidden>Lyrics öffnen</button>
+    <button class="btn" id="lyrics" hidden>Lyrics</button>
     <button class="btn ghost" id="code-kopieren" title="Design als Loop-Code kopieren">Code kopieren</button>
     <button class="btn ghost" id="code-einfuegen" title="Loop-Code einfügen">Code einfügen</button>
     <button class="btn" id="wall-open">Displays</button>
-    <button class="btn ghost" id="ausgabe" title="Vollbild-Ausgabe für einen zweiten Bildschirm öffnen">Ausgabe öffnen</button>
+    <button class="btn ghost" id="ausgabe" title="Vollbild-Ausgabe für einen zweiten Bildschirm öffnen">Ausgabe</button>
     <div class="segment" role="radiogroup" aria-label="Darstellung">
       <button data-theme-set="auto" aria-label="Automatisch" title="Automatisch">A</button>
       <button data-theme-set="light" aria-label="Hell" title="Hell">☀</button>
@@ -174,7 +175,7 @@
 </main>
 
 <dialog id="wall" class="workspace" aria-labelledby="wall-title">
-<header><h2 id="wall-title">Displays einrichten</h2><button class="btn ghost" id="wall-close">Schließen</button></header>
+<header><h2 id="wall-title">Displays einrichten</h2><button class="btn ghost" id="wall-close" data-close>Schließen</button></header>
 <div class="controls"><div id="outputs" class="controls"></div><button class="btn" id="add-screen">+ Display</button><button class="btn ghost" id="remove-screen">Entfernen</button></div>
 <div class="wall-grid">
 <div><h3>1 · Gesamtes Bild aufteilen</h3>
@@ -199,7 +200,7 @@
 </dialog>
 
 <dialog id="creator" class="workspace" aria-labelledby="create-title">
-  <header><h2 id="create-title">Hintergrund gestalten</h2><button class="btn ghost" id="close-art">Schließen</button></header>
+  <header><h2 id="create-title">Hintergrund gestalten</h2><button class="btn ghost" id="close-art" data-close>Schließen</button></header>
   <div class="art-grid">
     <div><h3>1 · Skizze</h3><div class="art-box"><canvas id="sketch"></canvas><span id="pad-tip">Hier zeichnen oder frei generieren</span></div>
       <div class="controls"><div id="swatches"></div><input id="ink" type="color" aria-label="Stiftfarbe"><input id="brush" type="range" min="2" max="90" value="22" aria-label="Strichbreite"></div>
@@ -226,7 +227,7 @@
 <dialog id="code-dialog">
   <form method="dialog">
     <h2>Loop-Code einfügen</h2>
-    <textarea id="code-feld" rows="5" placeholder="LZL1.…"></textarea>
+    <textarea id="code-feld" aria-label="Loop-Code" rows="5" placeholder="LZL1.…"></textarea>
     <p class="melden fehler" id="code-fehler" hidden></p>
     <div class="dialog-aktionen">
       <button class="btn ghost" value="abbrechen">Abbrechen</button>
