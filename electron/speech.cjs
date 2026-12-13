@@ -36,9 +36,9 @@ function execute(cmd, args, signal, progress) {
     );
   });
 }
-async function transcribe({ which, ffmpeg, work, file, pcm, lang, job, signal }) {
+async function transcribe({ which, ffmpeg, work, file, pcm, lang, job, signal, accurate=false }) {
   const live = !!pcm;
-  const { cli, model } = tools(which, live);
+  const { cli, model } = tools(which, live && !accurate);
   if (!cli || !model) throw Error('whisper-cli und ein GGML-Modell fehlen. Siehe System prüfen.');
   if (!/^(auto|de|en|fr|es|it|nl|pt|pl|uk|tr)$/.test(lang)) throw Error('Sprache ungültig.');
   const dir = fs.mkdtempSync(path.join(work, 'speech-'));
@@ -117,7 +117,7 @@ async function transcribe({ which, ffmpeg, work, file, pcm, lang, job, signal })
     const words = segments
       .map((s) => ({ text: s.text.trim(), start: s.offsets.from / 1000, end: s.offsets.to / 1000 }))
       .filter((s) => s.text && !/^([[(].*[\])]|[♪♫]+)$/u.test(s.text));
-    return { words };
+    return { words, duration: Math.max(0, (fs.statSync(wav).size - 44) / 32000) };
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }

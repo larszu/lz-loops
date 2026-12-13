@@ -35,6 +35,7 @@
 <main class="ly-flaeche">
   <section class="ly-vorschau" aria-label="Vorschau">
     <div class="ly-pvbar">
+      <button class="btn" id="songEdit">Song bearbeiten</button>
       <span id="pvInfo" class="dim"></span>
       <label class="ly-klein">Hintergrund
         <select id="pvBg"><option value="checker">Schachbrett</option><option value="#000">Schwarz</option><option value="#777">Grau</option><option value="#fff">Weiß</option><option value="img">Bild …</option></select>
@@ -52,7 +53,7 @@
   </section>
   <aside id="inspector" class="seite ly-inspector">
     <nav class="schritte" aria-label="Bereich">
-      <button data-tab="project" class="aktiv">Projekt</button><button data-tab="layer">Ebene</button><button data-tab="clip">Clip</button>
+      <button data-tab="song">Song</button><button data-tab="project" class="aktiv">Projekt</button><button data-tab="layer">Ebene</button><button data-tab="clip">Clip</button>
     </nav>
     <div id="insp"></div>
   </aside>
@@ -63,7 +64,7 @@
     <button class="btn" id="bAudio">Audio laden</button><input type="file" id="fAudio" accept="audio/*,video/*" hidden>
     <button class="btn" id="bYtAudio" title="Audio über eine YouTube-Adresse laden">Audio von YouTube</button>
     <button class="btn" id="bTiming">Audio-Timing</button>
-    <button class="btn" id="bLive">Live-Untertitel</button>
+    <button class="btn" id="bLive">Live · Text / Key &amp; Fill</button>
     <button class="btn" id="bImport">Lyrics importieren</button>
     <span class="ly-sep"></span>
     <button class="btn ghost" id="bAddText">Text-Ebene hinzufügen</button><button class="btn ghost" id="bAddBg">Hintergrund hinzufügen</button>
@@ -81,16 +82,19 @@
 </section>
 
 <dialog id="dTiming" class="ly-dialog">
-<h2>Text am Audio ausrichten</h2>
+<h2>Text zum Mitsingen</h2>
 <p class="hinweis">Whisper erkennt die Wörter lokal. Du erhältst eine neue Textspur. Die bisherige Spur bleibt erhalten und wird ausgeblendet.</p>
 <div class="zeile">
+<label class="feld klein">Einteilung<select id="timing-mode"><option value="sing">Mitsingen · ganze Phrasen</option><option value="speech">Untertitel · kurz</option></select></label>
 <label class="feld klein">Textquelle<select id="timing-source"></select></label>
 <label class="feld klein">Sprache<select id="timing-lang"><option value="auto">Automatisch</option><option value="de">Deutsch</option><option value="en">Englisch</option><option value="fr">Französisch</option><option value="es">Spanisch</option><option value="it">Italienisch</option><option value="nl">Niederländisch</option><option value="pl">Polnisch</option></select></label>
 </div>
 <textarea id="timing-lines" rows="5" placeholder="Eine Zeile pro Einblendung"></textarea>
-<div class="zeile"><label>Vorlauf (ms) <input type="number" class="ly-zahl" id="timing-lead" min="-2000" max="2000" step="40" value="120"></label>
+<label class="ly-lead">Textvorlauf <output id="timing-lead-label" for="timing-lead">0,60 s früher</output>
+<input type="range" id="timing-lead" min="-2000" max="4000" step="20" value="600" aria-label="Vorlauf beim Erzeugen"></label>
+<div class="zeile">
 <label>Nachlauf (ms) <input type="number" class="ly-zahl" id="timing-tail" min="0" max="3000" step="40" value="280"></label>
-<label>Zeichen <input type="number" class="ly-zahl" id="timing-max" min="10" max="100" value="32"></label></div>
+<label>Zeichen <input type="number" class="ly-zahl" id="timing-max" min="10" max="100" value="46"></label></div>
 <p id="timing-status" role="status"></p><ol id="timing-results"></ol>
 <div class="dialog-aktionen ly-umbruch">
 <button class="btn ghost" id="timing-close">Schließen</button><button class="btn" id="timing-run">Audio analysieren</button>
@@ -98,14 +102,45 @@
 <button class="btn primaer" id="timing-use" disabled>Spur übernehmen</button></div>
 </dialog>
 <dialog id="dLive" class="ly-dialog">
-<h2>Live-Untertitel</h2>
-<p class="hinweis">Lokale Erkennung mit Whisper. Das Mikrofon wird erst mit „Starten“ aktiviert. Die Erkennung braucht einige Sekunden. Beim Schließen endet die Aufnahme.</p>
-<label class="feld">Quelle<select id="live-device"><option value="">Standardmikrofon</option></select></label>
-<label class="feld">Sprache<select id="live-lang"></select></label>
+<h2>Live-Ausgabe</h2>
+<div class="live-grid">
+<label>Steuerung<select id="live-mode">
+<option value="follow">Originaltext · Gesang folgen</option>
+<option value="clock">Timecode · Projekt abspielen</option>
+<option value="ltc">Timecode · LTC-Eingang</option>
+<option value="free">Freie Live-Untertitel</option>
+</select></label>
+<label id="live-source-label">Originaltext<select id="live-source"></select></label>
+<label id="live-mic-label">Audioeingang<select id="live-device"><option value="">Standardmikrofon</option></select></label>
+<label id="live-language-label">Sprache<select id="live-lang"></select></label>
+<label id="live-channel-label">Kanal<select id="live-channel"><option value="0">Links / Mono</option><option value="1">Rechts</option></select></label>
+<label id="live-model-label">Erkennung<select id="live-model"><option value="fast">Schnell</option><option value="accurate">Genauer · längere Wartezeit</option></select></label>
+<label id="live-clock-label">Start-Timecode<input id="live-clock" type="text" spellcheck="false"></label>
+</div>
+<div id="advance-panel">
+<label class="ly-lead"><span id="advance-name">Live-Vorlauf</span><output id="advance-label" for="advance"></output>
+<input type="range" min="0" max="4000" step="10" value="1000" id="advance" aria-label="Textvorlauf in der Live-Ausgabe"></label>
+<label class="ly-klein" id="ref-option"><input id="use-reference" type="checkbox"> Projektaufnahme zusätzlich im Eingang erkennen</label>
+<p id="prediction" role="status"></p></div>
+<p class="hinweis" id="live-help"></p>
+<textarea id="live-custom" rows="4" placeholder="Eine Originalzeile pro Einblendung" aria-label="Originaltext eingeben" hidden></textarea>
 <progress id="live-meter" max="1" value="0" aria-label="Eingangspegel"></progress>
 <div id="live-text" aria-live="polite">Bereit</div>
+<div class="live-nav"><button id="live-prev" class="btn" aria-label="Vorige Zeile">←</button><select id="live-jump" aria-label="Zeile direkt aufrufen"></select><button id="live-next" class="btn" aria-label="Nächste Zeile">→</button><button class="btn" id="live-clear">Ausblenden</button></div>
 <p id="live-status" role="status"></p>
-<label class="ly-klein"><input type="checkbox" id="live-overlay"> Untertitel auch über den Loop-Ausgängen anzeigen</label>
+<details id="live-routing">
+<summary>Key und Fill · HDMI oder DeckLink</summary>
+<div class="live-grid">
+<label>Ausgabe<select id="kf-type"><option value="display">Zwei Fenster / HDMI</option><option value="deck">DeckLink / UltraStudio</option></select></label>
+<label id="kf-format-label" hidden>Videoformat<select id="kf-format"><option>1080p25</option><option>1080p50</option><option>1080i50</option><option>1080p24</option><option>1080p29.97</option><option>1080p30</option><option>1080p59.94</option><option>1080p60</option><option>1080i59.94</option></select></label>
+<label>Fill · Farbe<select id="kf-fill"></select></label>
+<label>Key · Maske<select id="kf-key"></select></label>
+</div>
+<p class="hinweis">Fill auf Schwarz und weißer Key für deckende Bereiche. Im Mischer „Premultiplied“ wählen. Für den HDMI-Test beide Ziele auf Fenster stellen.</p>
+<div class="dialog-aktionen"><button class="btn" id="kf-refresh">Neu suchen</button><button class="btn" id="kf-test">Testbild</button><button class="btn" id="kf-toggle">Key &amp; Fill starten</button></div>
+<p id="kf-status" role="status"></p>
+</details>
+<label class="ly-klein"><input type="checkbox" id="live-overlay"> Auch über den Loop-Ausgängen anzeigen</label>
 <div class="dialog-aktionen ly-umbruch"><button class="btn ghost" id="live-close">Schließen</button><button class="btn" id="live-save" disabled>SRT speichern</button><button class="btn" id="live-window">Ausgabefenster</button><button class="btn primaer" id="live-start">Starten</button></div>
 </dialog>
 
@@ -120,7 +155,7 @@
   <textarea id="iText" rows="9" placeholder="Songtext hier einfügen – eine Zeile pro Zeile. LRC ([mm:ss.xx]) wird mit Timing übernommen."></textarea>
   <div class="zeile"><input type="file" id="iFile"> <input id="iUrl" class="ly-feld" placeholder="https://www.youtube.com/watch?v=…"></div>
   <div class="zeile">
-    <label>Aufteilung <select id="iMode"><option value="half">Halbsätze</option><option value="word">Einzelne Wörter</option><option value="words">N Wörter</option><option value="line">Ganze Zeilen</option></select></label>
+    <label>Aufteilung <select id="iMode"><option value="half">Halbsätze</option><option value="word">Einzelne Wörter</option><option value="words">N Wörter</option><option value="line" selected>Ganze Zeilen</option></select></label>
     <label>N <input type="number" id="iN" value="3" min="1" class="ly-zahl"></label>
     <label>Max. Zeichen <input type="number" id="iMax" value="28" class="ly-zahl"></label>
     <label><input type="checkbox" id="iStrip" checked> Satzzeichen am Ende entfernen</label>

@@ -1,12 +1,13 @@
 // Nur Mono-PCM in kurzen Blöcken übergeben. Der Ausgang bleibt stumm.
 class CaptionInput extends AudioWorkletProcessor {
-  constructor() {
+  constructor(options) {
     super();
-    this.buf = new Float32Array(1600);
+    this.channel=options.processorOptions?.channel||0;
+    this.buf = new Float32Array(options.processorOptions?.ltc?480:1600);
     this.at = 0;
   }
   process(inputs) {
-    const channel = inputs[0]?.[0];
+    const channel = inputs[0]?.[this.channel];
     if (channel)
       for (const sample of channel) {
         this.buf[this.at++] = sample;

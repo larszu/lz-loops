@@ -9,13 +9,12 @@
   canvas { display: block; width: 100vw; height: 100vh; object-fit: contain; }
   #plane { width:100vw; height:100vh; transform-origin:0 0; overflow:hidden; }
   #test:not([hidden]) { position:absolute; inset:0; display:grid;place-items:center; font:bold 36vmin sans-serif; color:white; box-shadow:inset 0 0 0 5px white; background:linear-gradient(#8eb9e5 1px, transparent 1px),linear-gradient(90deg,#8eb9e5 1px,transparent 1px),#193049; background-size:10% 10%; }
-  #captions {position:absolute;bottom:7%;left:5%;width:90%;text-align:center;pointer-events:none;color:white;font:700 clamp(18px,3.8vw,9vh)/1.2 system-ui;text-shadow:0 2px 6px black;text-wrap:balance;}
-  #captions span:not(:empty){background:#000b;box-decoration-break:clone;padding:0 .25em;}
+  #captions {position:absolute;inset:0;width:100%;height:100%;object-fit:contain;pointer-events:none}
   @font-face { font-family: 'Public Sans'; font-weight: 100 900; src: url(fonts/public-sans-latin-wght-normal.woff2) format('woff2'); }
 </style>
 </head>
 <body>
-<div id="plane"><div id="crop"><canvas id="c"></canvas></div><div id="captions"><span></span></div><div id="test" hidden></div></div>
+<div id="plane"><div id="crop"><canvas id="c"></canvas></div><img id="captions" alt="" hidden><div id="test" hidden></div></div>
 <script type="module">
   import { Renderer } from './renderer.js';
   import { sanitize, defaultState, drawText, textKey } from './state.js';
@@ -30,11 +29,15 @@
   const canvas = document.getElementById('c');
   const output=setupOutput(canvas);
   const captions=new BroadcastChannel('lz-captions');
-  const label=document.querySelector('#captions span');
+  const label=document.querySelector('#captions');
   let expiry;
   captions.onmessage=({data})=>{
-    clearTimeout(expiry);label.textContent=data.overlay?data.text:'';
-    expiry=setTimeout(()=>label.textContent='',9000);
+    if(data.hello)return;
+    clearTimeout(expiry);
+    expiry=setTimeout(()=>label.hidden=true,5000);
+    if(data.heartbeat)return;
+    label.hidden=!data.overlay||!data.image||data.test;
+    if(!label.hidden)label.src=data.image;
   };
   captions.postMessage({hello:true});
   const r = new Renderer(canvas);

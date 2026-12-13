@@ -129,3 +129,38 @@ body.lyrics { --tl-h: 300px; }
 #live-meter {width:100%;accent-color:var(--accent)}
 #live-text {background:#080a10;color:white;padding:22px;border-radius:12px;min-height:110px;text-align:center;font-size:1.55rem;font-weight:650}
 #dTiming .zeile,#dLive .dialog-aktionen {flex-wrap:wrap}
+
+#pv { touch-action:none; }
+.song-row,.song-parts { display:flex; align-items:center; gap:5px; margin:7px 0; font-size:.8125rem; }
+.song-row select,.song-row input[type=range] { flex:1; min-width:0; width:0; }
+.song-row .btn,.song-parts .btn { flex:1 0 auto; padding:5px 8px; min-height:30px; font-size:.8125rem; }
+.song-row .btn[aria-pressed=true],.song-parts .active { background:var(--accent-soft); border-color:var(--accent); color:var(--text-strong); }
+.song-parts { overflow:auto; position:relative; scrollbar-width:thin; padding-bottom:4px; }
+#songText { font-size:1rem; line-height:1.35; }
+#inspector .schritte button { padding-inline:5px; }
+.song-row:has(select) .btn { flex:0 0 auto; min-width:36px; }
+.song-row select { flex-basis:0; }
+#pvBox { grid-template:minmax(0,1fr) / minmax(0,1fr); }
+@media (min-width:1024px) {
+  body.lyrics.song-mode { --tl-h:clamp(122px,18vh,210px); }
+  .song-mode .ly-keys { display:none; }
+  .song-mode .ly-tlbar { gap:4px; padding:6px 8px; }
+  .song-mode .ly-tlbar .btn { padding:0 7px; }
+  .song-mode .ly-tlbar input[type=range] { width:80px; }
+  .song-mode .ly-pvbox { min-height:0; }
+}
+#dLive [hidden] {display:none!important}
+.live-grid {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,255px),1fr));gap:8px 14px}
+.live-grid label {display:grid;gap:4px;min-width:0;color:var(--text-muted);font-size:.82rem}
+.live-grid select,.live-grid input,.live-nav select {width:100%;min-width:0}
+.live-nav {display:flex;gap:6px;align-items:center;margin-top:8px}
+.live-nav .btn {flex:none}
+#live-text {display:grid;place-items:center;min-height:84px;padding:12px;overflow-wrap:anywhere}
+#live-status,#kf-status {font-size:.86rem;color:var(--text-muted);margin:8px 0}
+#live-routing {padding:10px 0;border-block:1px solid var(--line);margin:10px 0}
+#live-routing summary {cursor:pointer;font-weight:650}
+#live-routing[open] summary {margin-bottom:10px}
+.lyrics .ly-lead {display:grid;grid-template-columns:1fr auto;align-items:center;gap:4px 8px;padding:8px 10px;margin:6px 0;background:var(--surface-2);border-radius:var(--radius-s);font-size:.84rem;font-weight:600}
+.ly-lead output {font-variant-numeric:tabular-nums;color:var(--text-strong)}
+.ly-lead input[type=range] {width:100%;margin:0;grid-column:1/-1;cursor:pointer}
+#prediction {font-size:.82rem;margin:6px 0;color:var(--text-strong)}

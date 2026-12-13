@@ -50,4 +50,5 @@ test('SRT-Dateien bewahren wiederholte Einblendungen und mehrzeilige Texte',asyn
   const {readText}=await import('../web/lyrics-core.mjs');
   const rows=[{start:1,end:3,text:'Ein\nTest'},{start:3,end:5,text:'Ein\nTest'}];
   assert.deepEqual(readText(srt(rows),'show.srt').lines,rows);
+  assert.deepEqual(readText(srt(rows)).lines,rows);
 });
