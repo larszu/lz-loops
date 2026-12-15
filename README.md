@@ -1,12 +1,25 @@
 # LZ Loops
 
-**Nahtlose, abstrakte Motion-Loops für Gottesdienst, Bühne und LED-Wand: im Browser gestalten, in genau der Größe des Bildschirms rendern.** Für ProPresenter, Resolume und jeden Medienserver.
+**Nahtlose, abstrakte Motion-Loops für Gottesdienst, Bühne und LED-Wand: im Browser gestalten, in genau der Größe des Bildschirms rendern.** Für ProPresenter, Resolume und jeden Medienserver. Dazu ein Lyrics-Editor für Liedtexte mit Timeline, Audio-Timing, Live-Ausgabe und Key/Fill.
 
-![Studio](docs/studio.png)
+Für Technik- und Medienteams in Gemeinden, Veranstaltungen und Theater, die Hintergründe und Liedtexte selbst erstellen und abspielen.
+
+| Studio | Lyrics |
+|---|---|
+| ![Studio, hell](docs/screenshots/studio-hell.png) | ![Lyrics, hell](docs/screenshots/lyrics-hell.png) |
+| ![Studio, dunkel](docs/screenshots/studio-dunkel.png) | ![Lyrics, dunkel](docs/screenshots/lyrics-dunkel.png) |
+
+Hell, dunkel oder automatisch nach System: Umschalter oben rechts (A, ☀, ☾).
+
+## Systemvoraussetzungen
+
+- **Desktop-App**: macOS mit Apple-Chip (arm64), Windows x64 oder Linux x64 (AppImage). Grafik mit WebGL2.
+- **Aus dem Quelltext**: Node.js 22 oder neuer, ffmpeg im PATH.
+- **Optional**: whisper.cpp für Audio-Timing und Live-Untertitel, yt-dlp und Deno für den YouTube-Import, Tesseract für Texterkennung, Blackmagic Desktop Video für DeckLink/UltraStudio (nur Mac).
 
 ## So arbeitest du damit
 
-1. **Installieren**: Unter [Releases](https://github.com/larszu/lz-loops/releases/latest) liegen `LZ Loops-<version>-arm64.dmg` (Mac mit Apple-Chip), `LZ Loops Setup <version>.exe` (Windows) und ein AppImage (Linux). ffmpeg ist mitgeliefert.
+1. **Installieren**: Unter [Releases](https://github.com/larszu/lz-loops/releases/latest) liegen `LZ.Loops-<version>-arm64.dmg` (Mac mit Apple-Chip), `LZ.Loops.Setup.<version>.exe` (Windows) und `LZ.Loops-<version>.AppImage` (Linux). ffmpeg ist mitgeliefert.
    Die Mac-App ist nicht notariell beglaubigt: beim ersten Start mit Rechtsklick › Öffnen bestätigen.
    Ohne Installation: `npm install && npm run serve` startet das Studio im Browser unter http://127.0.0.1:4197 (dann wird das ffmpeg aus dem PATH verwendet).
 2. **Look**: 13 eigene Looks, darunter Strom, Schleier, Lichter, Strahlen, Wellen, Nebel, Glas, Verlauf, Bodenschein, Kantenlicht, Lichtbalken, Spektral und Raum. Die Vorschaubilder zeigen deine aktuellen Farben. Statt eines Looks geht auch ein **eigenes Bild oder Video** (zum Beispiel eine Bildschirmaufnahme); Finish, Bildregler, Text und Kamera wirken darauf genauso. Ein Video läuft im Loop-Takt, nahtlos wird es, wenn die Loop-Länge der Videolänge entspricht. Das Bild bleibt auf diesem Rechner und steckt nicht im Loop-Code.
@@ -18,7 +31,7 @@
 8. **Bildschirm**: Full HD, 4K, hochkant, 21:9, 32:9 oder eine eigene Größe bis 8192 px. Die Größe einer LED-Wand ergibt sich aus Modulen × Pixeln je Modul. Bildrate 23,976–60.
 9. **Ausgeben**: Video rendern (einzeln oder als Paket mit 3, 5 oder 10 Varianten) oder ein PNG-Standbild speichern. Die Dateien landen in `~/Movies/LZ Loops/` (Windows: `Videos\LZ Loops`) und werden nie überschrieben (`_001`, `_002`, …).
 
-**Ausgabe öffnen** zeigt den Loop live in einem eigenen Fenster für einen zweiten Bildschirm (Doppelklick = Vollbild). Studio und Ausgabe laufen auf derselben Uhr.
+**Ausgabe** zeigt den Loop live in einem eigenen Fenster für einen zweiten Bildschirm (Doppelklick = Vollbild). Studio und Ausgabe laufen auf derselben Uhr.
 
 **Code kopieren / Code einfügen**: Ein Design passt als Loop-Code (`LZL1.…`) in eine Nachricht. Wer ihn einfügt, bekommt genau dasselbe Design und kann es auf seinem Rechner rendern. **Meine Designs** sichert Designs im Browser.
 
@@ -56,11 +69,11 @@ Alle Ausgänge verwenden die gemeinsame Uhr. Jedes Fenster rendert seine eigene 
 
 ## Lyrics für Resolume
 
-In der Desktop-App oder bei laufendem lokalem Server öffnet **Lyrics öffnen** ein zweites Fenster. Das Loop-Studio bleibt bedienbar.
+In der Desktop-App oder bei laufendem lokalem Server öffnet **Lyrics** ein zweites Fenster. Das Loop-Studio bleibt bedienbar.
 
 1. Wähle **Öffnen** für eine der drei Vorlagen oder richte ein neues Projekt mit Auflösung, Bildrate, Länge und Start-Timecode ein. Lade bei Bedarf die Audiodatei.
 2. **Loop aus Studio** fügt das aktuelle Design mit Titel und Kamera als Hintergrund für die gesamte Projektlänge ein. Es wird als Kopie im Projekt gespeichert. Eigene Videos und Bilder sind im Loop-Code nicht enthalten. Ein Bild kannst du direkt als Hintergrund in Lyrics laden.
-3. **Lyrics importieren** liest Text, LRC, SRT und VTT. Zeilen mit Zeitangaben landen direkt auf der Timeline. Für ungetimten Text starte die Wiedergabe mit der Leertaste, drücke bei jeder neuen Zeile **T** und am Schluss **Umschalt+T**. Ein Doppelklick in eine Spur erzeugt einen Clip.
+3. **Text importieren** liest Text, LRC, SRT und VTT. Zeilen mit Zeitangaben landen direkt auf der Timeline. Für ungetimten Text starte die Wiedergabe mit der Leertaste, drücke bei jeder neuen Zeile **T** und am Schluss **Umschalt+T**. Ein Doppelklick in eine Spur erzeugt einen Clip.
 4. **Speichern** schreibt die Projektdatei unter Dokumente/LZ Loops/Lyrics/Projekte. Audio liegt separat in Medien. Beim Wechsel auf einen anderen Rechner musst du die Audiodatei mitnehmen und gegebenenfalls neu zuweisen.
 5. **Exportieren** schreibt unter Exporte die gewählten Ebenen zusammen oder einzeln, die Cue-Liste als CSV und das Projekt. Für transparenten Text blende den Hintergrund aus oder exportiere die Ebenen einzeln. ProRes 4444 und PNG unterstützen Transparenz. HAP Alpha benötigt ein passendes ffmpeg. Die MP4-Vorschau enthält auf Wunsch das geladene Audio und wird nur für die Gesamtausgabe erzeugt.
 
@@ -68,7 +81,7 @@ In der Desktop-App oder bei laufendem lokalem Server öffnet **Lyrics öffnen** 
 
 ## Zum Mitsingen
 
-**Lyrics → Audio laden → Audio-Timing → Mitsingen** erkennt mit lokalem Whisper zusammenhängende Phrasen. Die Automatik berücksichtigt Pausen, Zeichensetzung, Wortgruppen, wiederkehrende Zeilen und die eingestellte Länge. Identische Zeilen können als Refrain erkannt werden. Die Abschnitte sind Vorschläge. Gesang, Chöre und Instrumentalpassagen können die Erkennung verfälschen. Wenn der Wortlaut feststeht, als Textquelle **Text einfügen** wählen und eine Phrase pro Zeile einfügen. Standardmäßig erscheinen die Zeilen 600 ms vor dem Einsatz. Über **Untertitel · kurz** bleibt die kürzere Aufteilung verfügbar.
+Unter **Lyrics → Audio laden → Audio-Timing** mit der Einteilung **Mitsingen · ganze Phrasen** erkennt ein lokales Whisper zusammenhängende Phrasen. Die Automatik berücksichtigt Pausen, Zeichensetzung, Wortgruppen, wiederkehrende Zeilen und die eingestellte Länge. Identische Zeilen können als Refrain erkannt werden. Die Abschnitte sind Vorschläge. Gesang, Chöre und Instrumentalpassagen können die Erkennung verfälschen. Wenn der Wortlaut feststeht, als Textquelle **Text einfügen** wählen und eine Phrase pro Zeile einfügen. Standardmäßig erscheinen die Zeilen 600 ms vor dem Einsatz. Über **Untertitel · kurz** bleibt die kürzere Aufteilung verfügbar.
 
 **Song bearbeiten** öffnet die Abschnitte, die Zeilenauswahl und die Formate. Enter teilt am Cursor und verteilt die Zeit nach Textlänge. Rücktaste am Anfang verbindet mit der vorigen Zeile. Im Modus **Umbruch** erzeugt Enter einen Zeilenwechsel und Alt+Enter eine neue Einblendung. **Abschnitt ab hier** benennt den Rest eines Abschnitts um. **Timing ändern** führt zu den Start- und Endzeiten.
 
@@ -105,7 +118,7 @@ Wenn dieselbe Aufnahme mitläuft, kannst du zusätzlich **Projektaufnahme zusät
 
 ### Live mit festem Text
 
-In **Lyrics → Live · Text / Key & Fill** die Steuerung wählen. **Originaltext · Gesang folgen** nutzt eine Textspur, die Warteschlange oder den unter **Originaltext eingeben** hinterlegten Text. Pro Einblendung eine Zeile schreiben und das Projekt speichern. Bei einer Textspur übernimmt die Ausgabe Format und Position. Audiointerface und Kanal auswählen, möglichst eine separate Gesangsspur einspeisen und **Starten** drücken. Die Automatik verwendet für Englisch und Deutsch auch den hinterlegten Text zur Sprachwahl. Bei anderen Sprachen und gemischten Songs die Sprache gezielt auswählen.
+In **Lyrics → Live** die Steuerung wählen. **Originaltext · Gesang folgen** nutzt eine Textspur, die Warteschlange oder den unter **Originaltext eingeben** hinterlegten Text. Pro Einblendung eine Zeile schreiben und das Projekt speichern. Bei einer Textspur übernimmt die Ausgabe Format und Position. Audiointerface und Kanal auswählen, möglichst eine separate Gesangsspur einspeisen und **Starten** drücken. Die Automatik verwendet für Englisch und Deutsch auch den hinterlegten Text zur Sprachwahl. Bei anderen Sprachen und gemischten Songs die Sprache gezielt auswählen.
 
 Die lokale Erkennung sucht unabhängig von Startzeiten im gesamten Text. So kann sie z. B. vom Ende der zweiten Strophe wieder an deren Anfang springen. Ähnliche Wörter zählen mit. Bei unklaren Treffern bleibt die letzte Zeile kurz stehen und wird dann ausgeblendet. Erkennungsfehler können trotzdem eine falsche Originalzeile auswählen. Die Verarbeitung braucht einige Sekunden. Kurze Zeilen, Hall und laute Musik erschweren den Abgleich. Bei Überlast werden ältere Audioblöcke verworfen. Für manuelle Einsätze die Pfeile oder die direkte Zeilenauswahl verwenden. **Freie Live-Untertitel** gibt dagegen den erkannten Wortlaut aus.
 
@@ -168,3 +181,7 @@ npm run dist:mac    # bzw. dist:win, dist:linux → release/
 Eine neue Version in `scripts/release-version.txt` auf main oder ein Tag `vX.Y.Z` baut über `.github/workflows/release.yml` die dmg, die exe und das AppImage und hängt sie zusammen mit den ffmpeg-Quellen (GPLv3) an die Release.
 
 Fremdbestandteile: siehe [THIRD_PARTY.md](THIRD_PARTY.md).
+
+## Lizenz
+
+Proprietär, alle Rechte vorbehalten. Die App darf genutzt werden, auch geschäftlich. Der Quellcode ist zur Einsicht veröffentlicht und nicht Open Source; Weitergabe und Bearbeitung brauchen eine Zustimmung. Nutzungsbedingungen: [LICENSE](LICENSE).
