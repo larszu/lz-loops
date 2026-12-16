@@ -11,6 +11,10 @@ Für Technik- und Medienteams in Gemeinden, Veranstaltungen und Theater, die Hin
 
 Hell, dunkel oder automatisch nach System: Umschalter oben rechts (A, ☀, ☾).
 
+## Bibelstellen
+
+`web/bibel.mjs` liest Verweise (`Joh 3,16-18`, `1. Mose 1:2`, `Ps 23`) und liefert Folientexte aus einer eigenen Bibeldatei (`{ "Johannes": { "3": { "16": "..." } } }`). Bibeltexte werden nicht mitgeliefert, die Datei kommt von der Gemeinde. Die Anbindung an die Lyrics-Ausgabe folgt.
+
 ## Systemvoraussetzungen
 
 - **Desktop-App**: macOS mit Apple-Chip (arm64), Windows x64 oder Linux x64 (AppImage). Grafik mit WebGL2.
