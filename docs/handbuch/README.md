@@ -66,7 +66,7 @@ In der Kopfzeile:
 
 ![Lizenzdialog](bilder/lizenz.png)
 
-LZ Loops startet als **Free**: Export als H.264 und PNG bis 1920 × 1080, ohne Ablauf. **Pro** schaltet ProRes, HAP und DXV sowie Videos größer als 1920 × 1080 frei.
+LZ Loops startet als **Free**, ohne Ablauf und ohne Konto. In dieser Version sind alle Funktionen in Free enthalten, auch ProRes, HAP, DXV und Videos größer als 1920 × 1080.
 
 Die Lizenz ist eine Datei (`.lzlizenz`). Ein Klick auf **Free** bzw. **Pro** in der Kopfzeile öffnet den Lizenzdialog; dort wählst du die Datei oder fügst ihren Text ein und drückst **Lizenz einspielen**. Die Prüfung läuft offline, ohne Konto und ohne Bindung an einen Rechner. Ein Kauf enthält 12 Monate Updates; Versionen aus dieser Zeit bleiben dauerhaft Pro. **Lizenz entfernen** setzt die App auf Free zurück.
 

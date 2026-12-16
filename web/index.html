@@ -241,11 +241,11 @@
   <form method="dialog">
     <h2>LZ Loops Pro</h2>
     <p class="lizenz-stand" id="lizenz-stand" role="status"></p>
-    <p class="hinweis">Pro schaltet zusätzlich frei:</p>
-    <ul class="lizenz-vorteile">
-      <li>Export als ProRes, HAP und DXV</li>
-      <li>Videos größer als 1920 × 1080, z. B. 4K</li>
-    </ul>
+    <div id="lizenz-vorteile-block">
+      <p class="hinweis">Pro schaltet zusätzlich frei:</p>
+      <ul class="lizenz-vorteile" id="lizenz-vorteile"></ul>
+    </div>
+    <p class="hinweis" id="lizenz-alles-frei" hidden>Alle Funktionen dieser Version sind in Free enthalten. Eine Pro-Lizenz kannst du hier schon einspielen.</p>
     <p class="hinweis">Ein Kauf enthält 12 Monate Updates. Was in dieser Zeit erscheint, bleibt dauerhaft Pro.</p>
     <label class="feld">Lizenzdatei (.lzlizenz)<input type="file" id="lizenz-datei" accept=".lzlizenz,.json,application/json"></label>
     <details class="lizenz-text">

@@ -54,8 +54,15 @@ jobs:
         env:
           TAG: ${{ needs.release.outputs.tag }}
         run: npm version "${TAG#v}" --no-git-tag-version --allow-same-version
-      - name: Erscheinungsdatum für die Lizenzprüfung
-        run: node scripts/release-datum.mjs
+      - name: Erscheinungsdatum für die Lizenzprüfung (Datum des Release-Tags)
+        shell: bash
+        env:
+          TAG: ${{ needs.release.outputs.tag }}
+        run: |
+          git fetch --no-tags --depth=1 origin "+refs/tags/$TAG:refs/tags/$TAG" 2>/dev/null || true
+          node scripts/release-datum.mjs
+      - name: Lizenzschlüssel prüfen (Release ohne Produktivschlüssel scheitert)
+        run: node scripts/lizenz-schluessel.mjs
       - run: node --test tests/server.test.mjs tests/anticipation.test.mjs tests/song.test.mjs
       - name: DeckLink für macOS bauen
         if: runner.os == 'macOS'
