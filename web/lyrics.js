@@ -6,6 +6,7 @@ import { savedSource } from './create.js';
 // LZ Loops · Lyrics – Timeline-Editor für Songtexte als transparente Ebenen in Resolume.
 // Herkunft: Lyrics Studio (resolume-lyrics). Neu hier: Loops aus dem Studio als Hintergrund,
 // Bilder werden im Browser zusammengesetzt und über den lokalen Server an ffmpeg gegeben.
+import { findeVerweisImText, folien } from './bibel.mjs';
 import { fpsInfo, tcToFrames, framesToTc, TC_PATTERN, readText, splitText, stripPunct, clipAlpha } from './lyrics-core.mjs';
 import { Renderer } from './renderer.js';
 import { drawText, textKey, frameCount, decodeCode, encodeCode, sanitize, defaultState, lookDefaults } from './state.js';
@@ -1339,6 +1340,13 @@ $('#iGo').onclick = async () => {
     let src;
     $('#iGo').disabled = true; msg.className = 'hinweis';
     if (kind === 'text') src = readText($('#iText').value);
+    else if (kind === 'bibel') {
+      const v = findeVerweisImText($('#iBibel').value); if (!v) throw new Error('Bibelstelle nicht erkannt (z. B. Joh 3,16-18)');
+      const f = $('#iBibelDatei').files[0]; if (!f) throw new Error('Bibeldatei (JSON) wählen: { "Johannes": { "3": { "16": "…" } } }');
+      let bibel; try { bibel = JSON.parse(await f.text()); } catch { throw new Error('Bibeldatei ist kein gültiges JSON'); }
+      const fl = folien(bibel, v, 1); if (!fl.length) throw new Error(v.buch + ' ' + v.kapitel + ' steht nicht in der Bibeldatei');
+      src = { lines: fl.map((x) => ({ text: x.text, start: null, end: null })), source: 'bibel' };
+    }
     else if (kind === 'youtube') {
       const url = $('#iUrl').value.trim(); if (!url) throw new Error('Keine YouTube-Adresse angegeben');
       const { job } = await postJSON('/import', { kind: 'youtube', value: url, lang: $('#iLang').value });

@@ -28,3 +28,20 @@ test('Verse und Folien', () => {
   assert.equal(f[0].stelle, 'Johannes 3,16-17')
   assert.equal(f[1].stelle, 'Johannes 3,18')
 })
+
+import { findeVerweisImText, zahlWort } from '../web/bibel.mjs'
+
+test('gesprochene Zahlen', () => {
+  assert.equal(zahlWort('sechzehn'), 16)
+  assert.equal(zahlWort('dreiundzwanzig'), 23)
+  assert.equal(zahlWort('hundertfuenfzig'), 150)
+  assert.equal(zahlWort('Haus'), null)
+})
+
+test('Stelle im Transkript finden', () => {
+  assert.deepEqual(findeVerweisImText('Wir lesen heute Johannes drei sechzehn.'), { buch: 'Johannes', kapitel: 3, von: 16, bis: 16 })
+  assert.deepEqual(findeVerweisImText('schlagt auf Römer 8 Vers 1 bis 4'), { buch: 'Roemer', kapitel: 8, von: 1, bis: 4 })
+  assert.deepEqual(findeVerweisImText('Psalm dreiundzwanzig'), { buch: 'Psalm', kapitel: 23, von: null, bis: null })
+  assert.equal(findeVerweisImText('guten Morgen zusammen'), null)
+  assert.equal(findeVerweisImText('Joh 3,16').buch, 'Johannes')
+})

@@ -72,3 +72,51 @@ export function folien(bibel, verweis, proFolie = 2) {
   }
   return aus
 }
+
+// ---------------------------------------------------------------- Gesprochene Stellen
+// Schnittstelle fuer die Spracherkennung: ein Transkriptausschnitt ("Johannes drei sechzehn",
+// "lesen wir Roemer 8 Vers 1 bis 4") geht rein, ein Verweis oder null kommt raus.
+
+const EINER = { null: 0, ein: 1, eins: 1, eine: 1, zwei: 2, drei: 3, vier: 4, fuenf: 5, sechs: 6, sieben: 7, acht: 8, neun: 9, zehn: 10, elf: 11, zwoelf: 12, dreizehn: 13, vierzehn: 14, fuenfzehn: 15, sechzehn: 16, siebzehn: 17, achtzehn: 18, neunzehn: 19 }
+const ZEHNER = { zwanzig: 20, dreissig: 30, vierzig: 40, fuenfzig: 50, sechzig: 60, siebzig: 70, achtzig: 80, neunzig: 90 }
+
+/** "sechzehn", "dreiundzwanzig", "hundertfuenfzig", "12" → Zahl oder null. */
+export function zahlWort(w) {
+  const t = norm(w)
+  if (/^\d+$/.test(t)) return Number(t)
+  if (t in EINER) return EINER[t]
+  if (t in ZEHNER) return ZEHNER[t]
+  const u = t.match(/^(\w+?)und(\w+)$/)
+  if (u && u[1] in EINER && u[2] in ZEHNER) return ZEHNER[u[2]] + EINER[u[1]]
+  const h = t.match(/^(?:ein)?hundert(\w*)$/)
+  if (h) return 100 + (h[1] ? (zahlWort(h[1]) ?? NaN) : 0) || null
+  return null
+}
+
+/** Sucht im Text die erste Bibelstelle; versteht Ziffern und gesprochene Zahlen. */
+export function findeVerweisImText(text) {
+  const direkt = leseVerweis(String(text).trim())
+  if (direkt) return direkt
+  const w = String(text).replace(/[,.;:!?]/g, ' ').split(/\s+/).filter(Boolean)
+  for (let i = 0; i < w.length; i++) {
+    let buchTeil = w[i], j = i + 1
+    if (/^[1-5]\.?$/.test(w[i]) && w[i + 1]) { buchTeil = w[i] + ' ' + w[i + 1]; j = i + 2 }
+    else if (zahlWort(w[i]) >= 1 && zahlWort(w[i]) <= 5 && w[i + 1] && INDEX.has(norm(zahlWort(w[i]) + w[i + 1]))) { buchTeil = zahlWort(w[i]) + ' ' + w[i + 1]; j = i + 2 }
+    const buch = INDEX.get(norm(buchTeil))
+    if (!buch) continue
+    const rest = w.slice(j).filter((x) => !/^(kapitel|vers|verse|ab|ff?)$/i.test(x))
+    const zahlen = []
+    let k = 0
+    while (k < rest.length && zahlen.length < 3) {
+      if (/^(bis|-|–)$/i.test(rest[k])) { k++; continue }
+      const z = zahlWort(rest[k])
+      if (z === null || Number.isNaN(z)) break
+      zahlen.push(z); k++
+    }
+    if (!zahlen.length) continue
+    const [kapitel, von = null, bis = von] = zahlen
+    if (von !== null && bis < von) continue
+    return { buch, kapitel, von, bis }
+  }
+  return null
+}

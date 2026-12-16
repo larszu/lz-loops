@@ -13,7 +13,7 @@ Hell, dunkel oder automatisch nach System: Umschalter oben rechts (A, ☀, ☾).
 
 ## Bibelstellen
 
-`web/bibel.mjs` liest Verweise (`Joh 3,16-18`, `1. Mose 1:2`, `Ps 23`) und liefert Folientexte aus einer eigenen Bibeldatei (`{ "Johannes": { "3": { "16": "..." } } }`). Bibeltexte werden nicht mitgeliefert, die Datei kommt von der Gemeinde. Die Anbindung an die Lyrics-Ausgabe folgt.
+`web/bibel.mjs` liest Verweise (`Joh 3,16-18`, `1. Mose 1:2`, `Ps 23`) und liefert Folientexte aus einer eigenen Bibeldatei (`{ "Johannes": { "3": { "16": "..." } } }`). Bibeltexte werden nicht mitgeliefert, die Datei kommt von der Gemeinde. Im Lyrics-Editor: **Text importieren › Bibelstelle**, Stelle eintippen (auch gesprochen formuliert, z. B. „Römer 8 Vers 1 bis 4“) und Bibeldatei wählen; jeder Vers wird eine Zeile, die wie ein Songtext in Warteschlange oder Timeline geht. Für die Spracherkennung liefert `findeVerweisImText(transkript)` aus `web/bibel.mjs` die Stelle aus einem Transkriptausschnitt (Ziffern und gesprochene Zahlen).
 
 ## Systemvoraussetzungen
 
