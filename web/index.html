@@ -21,6 +21,7 @@
     <button class="btn ghost" id="code-kopieren" title="Design als Loop-Code kopieren">Code kopieren</button>
     <button class="btn ghost" id="code-einfuegen" title="Loop-Code einfügen">Code einfügen</button>
     <button class="btn" id="wall-open">Displays</button>
+    <button class="btn ghost lizenz-knopf" id="lizenz" title="Lizenz und Pro-Funktionen" data-edition="free">Free</button>
     <button class="btn ghost" id="ausgabe" title="Vollbild-Ausgabe für einen zweiten Bildschirm öffnen">Ausgabe</button>
     <div class="segment" role="radiogroup" aria-label="Darstellung">
       <button data-theme-set="auto" aria-label="Automatisch" title="Automatisch">A</button>
@@ -232,6 +233,30 @@
     <div class="dialog-aktionen">
       <button class="btn ghost" value="abbrechen">Abbrechen</button>
       <button class="btn primaer" id="code-laden" value="laden">Design laden</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="lizenz-dialog">
+  <form method="dialog">
+    <h2>LZ Loops Pro</h2>
+    <p class="lizenz-stand" id="lizenz-stand" role="status"></p>
+    <p class="hinweis">Pro schaltet zusätzlich frei:</p>
+    <ul class="lizenz-vorteile">
+      <li>Export als ProRes, HAP und DXV</li>
+      <li>Videos größer als 1920 × 1080, z. B. 4K</li>
+    </ul>
+    <p class="hinweis">Ein Kauf enthält 12 Monate Updates. Was in dieser Zeit erscheint, bleibt dauerhaft Pro.</p>
+    <label class="feld">Lizenzdatei (.lzlizenz)<input type="file" id="lizenz-datei" accept=".lzlizenz,.json,application/json"></label>
+    <details class="lizenz-text">
+      <summary>Lizenz als Text einfügen</summary>
+      <textarea id="lizenz-feld" aria-label="Lizenz als Text" rows="4" placeholder='{"format":"lz-lizenz/1", …}'></textarea>
+    </details>
+    <p class="melden" id="lizenz-meldung" role="alert" hidden></p>
+    <div class="dialog-aktionen">
+      <button type="button" class="btn ghost" id="lizenz-entfernen" hidden>Lizenz entfernen</button>
+      <a class="btn" id="lizenz-kaufen" target="_blank" rel="noopener">Pro kaufen</a>
+      <button type="button" class="btn primaer" id="lizenz-einspielen">Lizenz einspielen</button>
     </div>
   </form>
 </dialog>

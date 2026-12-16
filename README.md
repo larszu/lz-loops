@@ -160,6 +160,14 @@ Die Kamera hat eigene Zeitverläufe (Wackeln, Streifen, Fokuspumpen, Flackern). 
 
 Geschrieben wird über **ffmpeg**: in der App über das mitgelieferte GPLv3-ffmpeg aus lz-scopes, im Browserbetrieb über das ffmpeg im PATH. Das Studio zeigt nur die Formate an, die dieses ffmpeg kann. Das mitgelieferte ffmpeg schreibt ProRes, DXV 3 und H.264; HAP fehlt ihm, weil es ohne Snappy gebaut ist. Farbraum Rec. 709, Videopegel.
 
+## Free und Pro
+
+LZ Loops startet als **Free**. Damit schreibst du H.264 und PNG bis 1920 × 1080, ohne Ablauf. **Pro** schaltet zusätzlich ProRes, HAP und DXV frei sowie Videos größer als 1920 × 1080.
+
+Die Lizenz ist eine Datei (`.lzlizenz`). Du spielst sie unter **Free** bzw. **Pro** in der Kopfzeile ein (bei schmalem Fenster unter **Mehr**). Die Prüfung läuft offline, ohne Konto und ohne Bindung an einen Rechner. Ein Kauf enthält 12 Monate Updates. Versionen, die in dieser Zeit erscheinen, bleiben dauerhaft Pro.
+
+Technik: Die Prüfbibliothek ist eine Vendor-Kopie aus `larszu/lz-lizenz` in `web/lizenz/`. Die Anbindung steckt in `web/lizenz-app.js`, die Tests in `tests/lizenz.test.mjs`. Beim Release setzt `scripts/release-datum.mjs` das Erscheinungsdatum.
+
 ## Aufbau
 
 - `web/` – Studio (HTML, CSS, JavaScript-Module, WebGL2). `looks.js` enthält Looks, Finishes, Paletten und Regler, `renderer.js` den Renderer (mit Kamera in zwei Durchgängen: Inhalt in einen Zwischenpuffer im Format des Bildschirms, dann die Kamera), `displaycam.js` das Kameramodell als GLSL, `state.js` Zustand, Loop-Code und Titel.

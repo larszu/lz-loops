@@ -102,7 +102,7 @@ compactTools(
   bar,
   lyrics
     ? [$('#bNew'), $('#bOpen'), $('.kopf-aktionen a'), $('#bSys'), $('#conn'), $('.segment')]
-    : [$('#code-kopieren'), $('#code-einfuegen'), $('.segment')],
+    : [$('#code-kopieren'), $('#code-einfuegen'), $('#lizenz'), $('.segment')],
   'Mehr',
   '(max-width: 1150px)',
 );
