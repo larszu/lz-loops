@@ -9,9 +9,9 @@ export const KAUFEN = 'https://lizenz.zumpelars.de/kaufen/lz-loops';
 // scripts/release-datum.mjs setzt es beim Release-Bau.
 export const RELEASE_DATUM = '2026-12-16';
 
-// Vertrauenswürdige öffentliche Schlüssel (Kennung → base64url). Leer, bis der Produktivschlüssel
-// erzeugt ist (lz-lizenz: npm run schluessel:neu). Bis dahin bleibt jede Lizenz „unbekannter Schlüssel“.
-export const SCHLUESSEL = Object.freeze({});
+// Vertrauenswürdige öffentliche Schlüssel (Kennung → base64url).
+// Produktivschlüssel lz-2027-a (erzeugt 16.12.2026; privater Teil nur auf dem Lizenzserver).
+export const SCHLUESSEL = Object.freeze({ 'lz-2027-a': 'R7DmFM5Mk8BGR122ojwtThgmByfG37DRC8eBxLU3vTQ' });
 
 const SPEICHER = 'lz-loops-lizenz';
 
