@@ -1,0 +1,51 @@
+# Verkaufsreife: Lizenzen, Updates, Absturzverhalten, Installer
+
+Technischer Stand für den Verkauf von LZ Loops. Bedienung: [Handbuch](handbuch/README.md).
+
+## Drittlizenzen
+
+`node scripts/notices.mjs` (läuft in jedem `npm run dist:*`) schreibt `vendor/legal/`, das electron-builder als `<resources>/legal/` ins Paket legt. `afterPack` in `electron-builder.cjs` bricht ab, wenn eine der Pflichtdateien fehlt.
+
+| Datei im Paket | Inhalt |
+|---|---|
+| `legal/LICENSE.txt` | eigene Lizenz (`LICENSE`) |
+| `legal/THIRD_PARTY_NOTICES.txt` | Simplex-Rauschen (MIT), Public Sans und Poppins (OFL 1.1), DejaVu Sans (Bitstream Vera), DeckLink-SDK-Header, alle npm-Pakete aus `dependencies` samt Unterabhängigkeiten mit vollem Lizenztext |
+| `legal/LICENSE.electron.txt`, `legal/LICENSES.chromium.html` | Electron und Chromium |
+| `legal/ffmpeg/` | GPL-3.0 und weitere Lizenztexte des ffmpeg-Baus, `SOURCE.txt` mit Quelltextangebot |
+
+Übersicht für Menschen: [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md). `tests/notices.test.mjs` schlägt fehl, wenn ein ausgeliefertes npm-Paket dort fehlt, keinen Lizenztext hat oder unter GPL/AGPL/LGPL steht.
+
+Bewertung der ausgelieferten Teile:
+
+- **ffmpeg (GPLv3, statisch, mit libx264 und libsrt)**: läuft als eigenes Programm (`resources/ffmpeg/ffmpeg[.exe]`), wird per Prozess aufgerufen und nicht gelinkt. Das ist Weitergabe eines GPL-Programms neben proprietärer Software („aggregate“). Pflichten: Lizenztext (erfüllt), vollständiger Quelltext samt Bauskript an jeder Release (`release.yml`, Job `sources`; `publish` veröffentlicht erst, wenn `ffmpeg-build.sh` und `ffmpeg-sources.txt` dranhängen). `scripts/ffmpeg-fetch.mjs` lehnt Bauten mit `--enable-nonfree` ab. Die eigene Lizenz darf dem Nutzer ffmpeg nicht verbieten; Abschnitt 6 von `LICENSE` nimmt Fremdbestandteile aus.
+- **DeckLink-SDK-Header (nur macOS)**: Blackmagic stellt die Include-Dateien und `DeckLinkAPIDispatch.cpp` unter eine freie Lizenz (Weitergabe und Bearbeitung erlaubt, Hinweis in Quelltextkopien); `bin/lz-deck-out` ist übersetzter Objektcode, der Hinweis liegt trotzdem bei. Der Treiber Blackmagic Desktop Video ist nicht im Paket; der Nutzer installiert ihn selbst. Die Header kommen als geprüfte Kopie aus obsproject/obs-studio (`scripts/decklink-sdk.json`, Git-Blob-Hashes).
+- **npm**: `@modelcontextprotocol/server` und `@modelcontextprotocol/core` (Apache-2.0, ohne NOTICE-Datei), `zod` (MIT).
+- **Schriften**: OFL 1.1 erlaubt das Einbetten in Software mit Lizenztext (erfüllt).
+- **Nicht im Paket**: electron-builder und Playwright (Bauwerkzeuge), whisper.cpp, yt-dlp, Deno, Tesseract (installiert der Nutzer selbst).
+
+## Update-Kanal
+
+Die App hat keinen eingebauten Updater (`electron-updater` ist nicht eingebunden). `electron-builder.cjs` trägt `publish` auf GitHub-Releases (`larszu/lz-loops`) ein, und `release.yml` lädt `latest*.yml` und Blockmaps mit hoch; ein späterer Updater fände die Releases damit. Heute lädt der Nutzer neue Versionen selbst von der Release-Seite und installiert sie über die alte.
+
+Designs und Lizenz liegen im `localStorage` des Studios, gebunden an den Ursprung `http://127.0.0.1:<port>`. `electron/main.cjs` merkt sich den Port in `userData/studio-port` und nimmt ihn beim nächsten Start wieder. Ist er belegt, startet das Studio auf einem anderen Port und zeigt dann leere Designs und Free, bis der alte Port wieder frei ist. Lyrics-Projekte liegen als Dateien unter `Dokumente/LZ Loops/Lyrics` und sind davon nicht betroffen.
+
+## Absturzverhalten
+
+- **Fenster stürzt ab** (`render-process-gone`, z. B. Grafiktreiber, Speicher, Renderer beendet): `electron/main.cjs` zeigt „Dieses Fenster ist abgestürzt.“ mit Grund und den Knöpfen **Neu laden** und **Schließen**. Geprüft mit `webContents.forcefullyCrashRenderer()` in der Desktop-App: Dialog erscheint, **Neu laden** lädt das Studio neu.
+- **Fehler im Hauptprozess** (`uncaughtException`): Electron zeigt seinen eigenen Fehlerdialog („A JavaScript error occurred in the main process“, englisch) mit Stacktrace; die App läuft weiter, soweit der Fehler das zulässt.
+- **JavaScript-Fehler im Studio**: Das Studio ist ohne Framework geschrieben (kein React, also keine ErrorBoundary). Fehler einzelner Aktionen erscheinen als Hinweis in der Oberfläche, wo der Code sie abfängt (Export, Lizenz, Medien); ein globaler Fehlerhinweis für nicht abgefangene Fehler fehlt.
+- **ffmpeg bricht ab**: Der Server löscht die unvollständige Datei und meldet den Fehler mit den letzten Zeilen der ffmpeg-Ausgabe.
+
+## Installer und Lizenzfenster
+
+| Paket | Lizenzfenster | Inhalt |
+|---|---|---|
+| Windows (NSIS, `oneClick: false`) | ja | `build/LICENSE-ENTWURF.txt`: gemeinsamer EULA-ENTWURF (Lizenzbedingungen Fassung 0.1 aus larszu/lz-lizenz, Prüfstand Rechtsentwurf Fassung 002), deutsch und englisch, als Entwurf gekennzeichnet; UTF-8 mit BOM für NSIS |
+| macOS (DMG, ZIP) | nein | DMG ohne `license` |
+| Linux (AppImage) | nein | AppImage hat kein Lizenzfenster |
+
+Der Entwurf ersetzt im Installer die bisherige `LICENSE` (Gratis-Nutzungsrecht ohne Free/Pro). `legal/LICENSE.txt` im Paket und `LICENSE` im Repo sind weiterhin dieser alte Text. Welche Fassung für die Verkaufsversion gilt, entscheidet die Endfassung der Lizenzbedingungen.
+
+## Free/Pro
+
+Prüfbibliothek: Vendor-Kopie von `pakete/lizenz-ts` aus larszu/lz-lizenz in `web/lizenz/`, Anbindung `web/lizenz-app.js`, Lizenzdialog in `web/index.html`, Tests `tests/lizenz.test.mjs`. Abgesichert sind laut `katalog/produkte.json` die Pro-Funktionen `export-prores`, `export-hap`, `export-dxv` und `aufloesung-4k-plus` (im Exportdialog des Studios). Offene Pro-Funktionen und Umgehungen (Lyrics-Export, Server-API, Lizenz am Port): [#11](https://github.com/larszu/lz-loops/issues/11).

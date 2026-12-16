@@ -1,6 +1,6 @@
 // LZ Loops – Desktop-App: startet den Server auf einem freien Port und zeigt das Studio.
 'use strict';
-const { app, BrowserWindow, shell, Menu, screen } = require('electron');
+const { app, BrowserWindow, shell, Menu, screen, dialog } = require('electron');
 const fs = require('node:fs');
 const path = require('node:path');
 const { createServer } = require('./server.cjs');
@@ -80,6 +80,23 @@ function createWindow() {
   win.loadURL(base);
   win.on('closed', () => { win = null; });
 }
+
+// Stürzt ein Fenster ab (Renderer, Grafiktreiber, Speicher), erscheint ein Hinweis mit „Neu laden“
+// statt eines leeren Fensters. Fehler im Hauptprozess zeigt Electron selbst als Fehlerdialog an.
+app.on('render-process-gone', (_e, contents, details) => {
+  if (details.reason === 'clean-exit') return;
+  const owner = BrowserWindow.fromWebContents(contents);
+  if (!owner || owner.isDestroyed()) return;
+  dialog.showMessageBox(owner, {
+    type: 'error', title: 'LZ Loops',
+    message: 'Dieses Fenster ist abgestürzt.',
+    detail: `Grund: ${details.reason} (Code ${details.exitCode}). Was seit dem letzten Speichern geändert wurde, kann fehlen.`,
+    buttons: ['Neu laden', 'Schließen'], defaultId: 0, cancelId: 1,
+  }).then(({ response }) => {
+    if (owner.isDestroyed()) return;
+    if (response === 0) contents.reload(); else owner.close();
+  });
+});
 
 app.on('second-instance', () => { if (win) { if (win.isMinimized()) win.restore(); win.focus(); } });
 

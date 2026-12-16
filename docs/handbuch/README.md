@@ -1,0 +1,87 @@
+# LZ Loops – Handbuch
+
+LZ Loops gestaltet nahtlose, abstrakte Motion-Loops und rendert sie in genau der Größe deines Bildschirms, deiner LED-Wand oder deines Projektors. Dazu gehört ein Lyrics-Editor für Liedtexte mit Timeline, Audio-Timing, Live-Ausgabe und Key/Fill. Die Oberfläche ist deutsch.
+
+Dieses Handbuch beschreibt die Grundbedienung. Ausführliche Hinweise zu Lyrics, Audio-Timing, Timecode, Key/Fill und der MCP-Schnittstelle stehen im [README](../../README.md).
+
+## Systemvoraussetzungen
+
+| | |
+|---|---|
+| macOS | macOS 13 Ventura oder neuer, Mac mit Apple-Chip (arm64). Für Intel-Macs gibt es kein Paket. |
+| Windows | Windows 10 oder 11, x64. Für Windows auf ARM gibt es kein Paket. |
+| Linux | x64, AppImage; aktuelle, noch unterstützte Fassungen von Ubuntu, Fedora oder Debian. |
+| Grafik | WebGL2. Die GPU-Last steigt mit Auflösung und Zahl der Ausgänge. |
+| Arbeitsspeicher, GPU-Leistung | nicht geprüft; es gibt keine gemessene Mindestangabe. |
+| Optional | Blackmagic Desktop Video und eine DeckLink- oder UltraStudio-Karte für Key/Fill über SDI (nur macOS); ein Audioeingang für Live-Untertitel und LTC; whisper.cpp für Audio-Timing; yt-dlp und Deno für den YouTube-Import; Tesseract für Texterkennung. |
+
+Die Mindestversionen der Betriebssysteme stammen aus Electron 45, auf dem die App läuft. Die Installer für Windows und Linux entstehen in der Release-Pipeline und sind auf echter Hardware nicht geprüft.
+
+## Installieren
+
+Unter [Releases](https://github.com/larszu/lz-loops/releases/latest) liegen:
+
+- `LZ.Loops-<version>-arm64.dmg` für den Mac: öffnen und LZ Loops in den Programme-Ordner ziehen. Ist die App nicht notariell beglaubigt, beim ersten Start mit Rechtsklick › Öffnen bestätigen.
+- `LZ.Loops.Setup.<version>.exe` für Windows: Der Installer zeigt zuerst die Lizenzbedingungen und fragt nach dem Installationsordner.
+- `LZ.Loops-<version>.AppImage` für Linux: ausführbar machen und starten.
+
+ffmpeg ist in allen drei Paketen enthalten.
+
+## Das Studio
+
+![Studio mit Look-Auswahl](bilder/studio.png)
+
+Links läuft die Vorschau des Loops, darunter Abspielposition, Größe, Bildrate und Länge. Rechts wählst du in acht Bereichen:
+
+1. **Look** – einer der eigenen Looks oder **Eigenes Bild oder Video**. **+ Hintergrund gestalten** erzeugt aus einer Skizze einen eigenen Hintergrund.
+2. **Finish** – Nachbearbeitung wie Glühen, Film, Raster oder LED, dazu Helligkeit, Kontrast, Sättigung, Vignette und Korn.
+3. **Farbe** – 2 bis 5 eigene Farben oder eine Palette.
+4. **Bewegung** – Größe, Bewegung, Details, Verwirbelung, Weichheit, Loop-Länge (4–60 s) und Variante.
+5. **Text** – optionaler Titel mit Behandlung, Größe, Höhe und Farbe.
+6. **Kamera** – „Bildschirm abgefilmt“: der Loop sieht aus wie ein mit dem Handy gefilmter Monitor.
+7. **Bildschirm** – Full HD, 4K, hochkant, 21:9, 32:9 oder eine eigene Größe bis 8192 px, Bildrate 23,976–60.
+8. **Ausgeben** – Video rendern (einzeln oder als Paket mit Varianten) oder ein PNG-Standbild speichern.
+
+Die Dateien landen in `Filme/LZ Loops` (Windows: `Videos\LZ Loops`) und werden nie überschrieben; jede neue Datei bekommt eine fortlaufende Nummer.
+
+In der Kopfzeile:
+
+- **Ausgabe** öffnet den Loop in einem eigenen Fenster für einen zweiten Bildschirm, Doppelklick schaltet auf Vollbild.
+- **Code kopieren** / **Code einfügen** tauscht ein Design als kurzen Loop-Code aus.
+- **A**, **☀**, **☾** stellt die Oberfläche automatisch, hell oder dunkel.
+
+## Mehrere Displays und Projektoren
+
+![Displays einrichten](bilder/displays.png)
+
+**Displays** teilt die Gesamtfläche auf mehrere Ausgänge auf. Ausschnitte verschiebst du in der linken Karte oder gibst sie in Prozent ein. Rechts passt du je Ausgang die vier Ecken, Drehung, Helligkeit und weiche Kanten für überlappende Beamer an. **Testbild** hilft beim Ausrichten, **Alle starten** öffnet alle Ausgänge, **Alles schwarz** schaltet sie dunkel.
+
+## Lyrics
+
+![Lyrics-Editor](bilder/lyrics.png)
+
+**Lyrics** öffnet den Editor für Liedtexte in einem zweiten Fenster. Oben stehen Speichern, Live, Exportieren und die Projektverwaltung, links die Vorschau, rechts die Eigenschaften von Song, Projekt, Ebene und Clip, unten die Timeline mit Audio, Text- und Hintergrundspuren. **Audio laden**, **Audio-Timing** und **Text importieren** füllen die Timeline. **Live** gibt Texte während des Gottesdienstes oder der Veranstaltung aus, auch als Key und Fill.
+
+## Free und Pro
+
+![Lizenzdialog](bilder/lizenz.png)
+
+LZ Loops startet als **Free**: Export als H.264 und PNG bis 1920 × 1080, ohne Ablauf. **Pro** schaltet ProRes, HAP und DXV sowie Videos größer als 1920 × 1080 frei.
+
+Die Lizenz ist eine Datei (`.lzlizenz`). Ein Klick auf **Free** bzw. **Pro** in der Kopfzeile öffnet den Lizenzdialog; dort wählst du die Datei oder fügst ihren Text ein und drückst **Lizenz einspielen**. Die Prüfung läuft offline, ohne Konto und ohne Bindung an einen Rechner. Ein Kauf enthält 12 Monate Updates; Versionen aus dieser Zeit bleiben dauerhaft Pro. **Lizenz entfernen** setzt die App auf Free zurück.
+
+## Updates
+
+Die App sucht nicht selbst nach Updates. Neue Versionen gibt es unter [Releases](https://github.com/larszu/lz-loops/releases/latest); die neue Version über die alte installieren.
+
+## Wenn etwas hängt
+
+- **Ein Fenster stürzt ab** (Grafiktreiber, Speicher): LZ Loops meldet „Dieses Fenster ist abgestürzt“ und bietet **Neu laden** oder **Schließen** an. Was seit dem letzten Speichern geändert wurde, kann fehlen.
+- **Ein Format fehlt beim Rendern**: Das Studio zeigt nur Formate an, die das mitgelieferte ffmpeg schreiben kann. HAP gehört nicht dazu. **Lyrics › System prüfen** listet Formate und optionale Programme.
+- **Ausgabe ruckelt**: kleinere Bildschirmgröße wählen oder weniger Ausgänge gleichzeitig öffnen.
+
+## Lizenz und Fremdbestandteile
+
+Die Nutzungsbedingungen zeigt der Windows-Installer vor der Installation an. Im Programmordner liegen unter `legal/` die Lizenz (`LICENSE.txt`), die Lizenztexte aller mitgelieferten Fremdbestandteile (`THIRD_PARTY_NOTICES.txt`) und unter `legal/ffmpeg/` die Lizenzen und das Quelltextangebot für ffmpeg (GPLv3). Übersicht: [THIRD_PARTY_NOTICES.md](../../THIRD_PARTY_NOTICES.md).
+
+Die Bilder in diesem Handbuch erzeugt `node scripts/handbuch-bilder.mjs` aus dem laufenden Studio.
