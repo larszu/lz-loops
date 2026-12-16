@@ -48,7 +48,9 @@ app.whenReady().then(() => {
   if (process.platform === 'darwin') Menu.setApplicationMenu(Menu.buildFromTemplate([{ role: 'appMenu' }, { role: 'editMenu' }, { role: 'viewMenu' }, { role: 'windowMenu' }]));
   else Menu.setApplicationMenu(null);
   const outDir = path.join(app.getPath('videos'), 'LZ Loops');
-  const server = createServer({ outDir, ffmpeg: ffmpegPath(), reveal: (dir) => shell.openPath(dir) });
+  const lyricsDir = path.join(app.getPath('documents'), 'LZ Loops', 'Lyrics');
+  const reveal = (p) => { if (fs.existsSync(p) && fs.statSync(p).isFile()) shell.showItemInFolder(p); else shell.openPath(p); };
+  const server = createServer({ outDir, ffmpeg: ffmpegPath(), reveal, lyricsDir });
   server.listen(0, '127.0.0.1', () => {
     base = `http://127.0.0.1:${server.address().port}/`;
     createWindow();

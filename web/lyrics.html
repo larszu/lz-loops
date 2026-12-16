@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>LZ Loops · Lyrics</title>
+<link rel="stylesheet" href="app.css">
+<link rel="stylesheet" href="lyrics.css">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ccircle cx='8' cy='8' r='6' fill='%23D6402E'/%3E%3C/svg%3E">
+</head>
+<body class="lyrics">
+<header class="kopf">
+  <a class="marke" href="index.html" title="Zum Loop-Studio">
+    <img class="logo logo-hell" src="brand/lzm_hauptlogo_navy.svg" alt="Lars Zumpe Medienproduktion">
+    <img class="logo logo-dunkel" src="brand/lzm_hauptlogo_offwhite.svg" alt="">
+    <span class="produkt">Lyrics</span>
+  </a>
+  <input id="pname" class="name" aria-label="Projektname" maxlength="60">
+  <div class="kopf-aktionen">
+    <button class="btn ghost" id="bNew">Neu</button>
+    <button class="btn ghost" id="bOpen">Öffnen</button><input type="file" id="fOpen" accept=".json" hidden>
+    <button class="btn ghost" id="bSave" title="Strg+S">Speichern</button>
+    <a class="btn ghost" href="index.html">Loop-Studio</a>
+    <span id="conn" class="conn" role="status"></span>
+    <button class="btn ghost" id="bSys">System prüfen</button>
+    <div class="segment" role="radiogroup" aria-label="Darstellung">
+      <button data-theme-set="auto" aria-label="Automatisch" title="Automatisch">A</button>
+      <button data-theme-set="light" aria-label="Hell" title="Hell">☀</button>
+      <button data-theme-set="dark" aria-label="Dunkel" title="Dunkel">☾</button>
+    </div>
+    <button class="btn primaer" id="bExport">Exportieren</button>
+  </div>
+</header>
+
+<main class="ly-flaeche">
+  <section class="ly-vorschau" aria-label="Vorschau">
+    <div class="ly-pvbar">
+      <span id="pvInfo" class="dim"></span>
+      <label class="ly-klein">Hintergrund
+        <select id="pvBg"><option value="checker">Schachbrett</option><option value="#000">Schwarz</option><option value="#777">Grau</option><option value="#fff">Weiß</option><option value="img">Bild …</option></select>
+      </label>
+      <input type="file" id="fPvBg" accept="image/*" hidden>
+    </div>
+    <div id="pvBox" class="ly-pvbox"><canvas id="pv"></canvas></div>
+    <div class="transport ly-transport">
+      <button class="btn rund" id="bPlay" title="Leertaste" aria-label="Abspielen"></button>
+      <span id="tc" class="ly-tc">00:00:00:00</span><span id="secs" class="dim"></span>
+      <span class="ly-grow"></span>
+      <button class="btn rund ghost" id="bUndo" title="Rückgängig (Strg+Z)" aria-label="Rückgängig"></button>
+      <button class="btn rund ghost" id="bRedo" title="Wiederholen (Strg+Y)" aria-label="Wiederholen"></button>
+    </div>
+  </section>
+  <aside id="inspector" class="seite ly-inspector">
+    <nav class="schritte" aria-label="Bereich">
+      <button data-tab="project" class="aktiv">Projekt</button><button data-tab="layer">Ebene</button><button data-tab="clip">Clip</button>
+    </nav>
+    <div id="insp"></div>
+  </aside>
+</main>
+
+<section id="tl" class="ly-timeline" aria-label="Timeline">
+  <div class="ly-tlbar">
+    <button class="btn" id="bAudio">Audio laden</button><input type="file" id="fAudio" accept="audio/*,video/*" hidden>
+    <button class="btn" id="bYtAudio" title="Audio über eine YouTube-Adresse laden">Audio von YouTube</button>
+    <button class="btn" id="bImport">Lyrics importieren</button>
+    <span class="ly-sep"></span>
+    <button class="btn ghost" id="bAddText">Text-Ebene hinzufügen</button><button class="btn ghost" id="bAddBg">Hintergrund-Ebene hinzufügen</button>
+    <span id="queueInfo" class="ly-queue" role="status"></span>
+    <span class="ly-grow"></span>
+    <label class="ly-klein"><input type="checkbox" id="cSnap" checked> Einrasten</label>
+    <label class="ly-klein">Zoom <input type="range" id="zoom" min="5" max="400" value="60"></label>
+  </div>
+  <p class="ly-keys dim">Leertaste Abspielen · T nächste Zeile eintappen · ⇧T Ende setzen · S teilen · M Marker · Entf löschen · Strg+D duplizieren · Alt+Pfeil Clip schieben · Doppelklick neuer Clip</p>
+  <div id="tlBody" class="ly-tlbody">
+    <div id="heads" class="ly-heads"></div>
+    <div id="tlCanvasWrap" class="ly-tlcanvas"><canvas id="tlc"></canvas></div>
+  </div>
+</section>
+
+<dialog id="dImport" class="ly-dialog">
+  <h2>Lyrics importieren</h2>
+  <div class="chips" role="radiogroup">
+    <label class="chip"><input type="radio" name="ik" value="text" checked> Text oder LRC</label>
+    <label class="chip"><input type="radio" name="ik" value="file"> Datei (.txt .lrc .srt .vtt)</label>
+    <label class="chip"><input type="radio" name="ik" value="youtube"> YouTube-Adresse</label>
+    <label class="chip"><input type="radio" name="ik" value="video"> Lyric-Video (Texterkennung)</label>
+  </div>
+  <textarea id="iText" rows="9" placeholder="Songtext hier einfügen – eine Zeile pro Zeile. LRC ([mm:ss.xx]) wird mit Timing übernommen."></textarea>
+  <div class="zeile"><input type="file" id="iFile"> <input id="iUrl" class="ly-feld" placeholder="https://www.youtube.com/watch?v=…"></div>
+  <div class="zeile">
+    <label>Aufteilung <select id="iMode"><option value="half">Halbsätze</option><option value="word">Einzelne Wörter</option><option value="words">N Wörter</option><option value="line">Ganze Zeilen</option></select></label>
+    <label>N <input type="number" id="iN" value="3" min="1" class="ly-zahl"></label>
+    <label>Max. Zeichen <input type="number" id="iMax" value="28" class="ly-zahl"></label>
+    <label><input type="checkbox" id="iStrip" checked> Satzzeichen am Ende entfernen</label>
+  </div>
+  <div class="zeile"><label>Untertitel-Sprachen <input id="iLang" value="de,en" size="6"></label> <label>Texterkennung <input id="iOcr" value="eng" size="5"></label></div>
+  <div class="zeile"><label>Ziel-Ebene <select id="iLayer"></select></label></div>
+  <div class="ly-wahl">
+    <label><input type="radio" name="it" value="queue" checked> In die Warteschlange (live mit T eintappen)</label>
+    <label><input type="radio" name="it" value="timeline"> Direkt auf die Timeline (Timing falls vorhanden, sonst je <input type="number" id="iDur" value="2" step="0.1" class="ly-zahl"> s ab Abspielkopf)</label>
+  </div>
+  <p id="iMsg" class="hinweis" role="status"></p>
+  <div class="dialog-aktionen"><button class="btn ghost" id="iCancel">Abbrechen</button><button class="btn primaer" id="iGo">Importieren</button></div>
+</dialog>
+
+<dialog id="dExport" class="ly-dialog">
+  <h2>Export für Resolume</h2>
+  <p class="hinweis" id="exInfo"></p>
+  <fieldset class="formate"><legend>Formate</legend>
+    <label><input type="checkbox" value="hap_alpha"> HAP Alpha .mov <small>empfohlen, Win+Mac, GPU</small></label>
+    <label><input type="checkbox" value="prores4444"> ProRes 4444 mit Alpha .mov <small>Win+Mac, höchste Qualität</small></label>
+    <label><input type="checkbox" value="hap"> HAP ohne Alpha .mov <small>deckende Hintergründe</small></label>
+    <label><input type="checkbox" value="png_seq"> PNG-Sequenz mit Alpha <small>universell</small></label>
+    <label><input type="checkbox" value="h264_preview"> MP4-Vorschau mit Ton <small>nur zur Kontrolle</small></label>
+  </fieldset>
+  <fieldset class="formate"><legend>Aufteilung</legend>
+    <label><input type="checkbox" id="exCombined" checked> Alle Ebenen in einer Datei</label>
+    <label><input type="checkbox" id="exPerLayer"> Jede Ebene als eigene Datei <small>für eigene Resolume-Ebenen</small></label>
+    <label><input type="checkbox" id="exClipPngs"> Zusätzlich jedes Segment als einzelnes PNG</label>
+    <label><input type="checkbox" id="exZip"> Zusätzlich als ZIP zum Herunterladen</label>
+  </fieldset>
+  <p class="hinweis">Immer dabei: Cue-Liste (CSV mit Timecodes fürs Lichtpult), Projektdatei, Anleitung. Guides und Masken erscheinen nur in der Vorschau.</p>
+  <div class="fortschritt" id="exProg" hidden><div class="balken"><span id="exBar"></span></div></div>
+  <div id="exMsg" class="hinweis" role="status"></div>
+  <div class="dialog-aktionen"><button class="btn ghost" id="exClose">Schließen</button><button class="btn primaer" id="exGo">Exportieren</button></div>
+</dialog>
+
+<dialog id="dOpen" class="ly-dialog">
+  <h2>Projekt öffnen</h2>
+  <p class="hinweis">Projektordner: <span id="oFolder"></span></p>
+  <ul id="oList" class="liste ly-projekte"></ul>
+  <div class="dialog-aktionen ly-umbruch">
+    <button class="btn ghost" id="oReveal">Ordner zeigen</button>
+    <button class="btn ghost" id="oFile">Datei vom Computer öffnen</button>
+    <button class="btn ghost" id="oSaveAs">Speichern unter</button>
+    <button class="btn ghost" id="oDownload">Als Datei herunterladen</button>
+    <button class="btn" id="oClose">Schließen</button>
+  </div>
+</dialog>
+
+<dialog id="dSys" class="ly-dialog"><h2>System prüfen</h2><div id="sysOut"></div><div class="dialog-aktionen"><button class="btn" id="sysClose">Schließen</button></div></dialog>
+
+<dialog id="dAsk" class="ly-dialog ly-frage">
+  <form method="dialog">
+    <h2 id="askTitle"></h2>
+    <p id="askText" class="hinweis"></p>
+    <input id="askInput" class="ly-feld">
+    <div class="dialog-aktionen"><button class="btn ghost" value="nein" id="askNo">Abbrechen</button><button class="btn primaer" value="ja" id="askYes">OK</button></div>
+  </form>
+</dialog>
+
+<audio id="audio" preload="auto"></audio>
+<script type="module" src="lyrics.js"></script>
+</body>
+</html>
