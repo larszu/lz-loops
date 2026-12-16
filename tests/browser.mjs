@@ -32,6 +32,8 @@ try {
   if (await page.textContent('#lizenz') !== 'Free') fail('Lizenzknopf zeigt nicht Free');
   await page.evaluate(() => document.querySelector('#lizenz').click());
   await page.waitForSelector('#lizenz-dialog[open]');
+  if (!(await page.isVisible('#lizenz-alles-frei')) || await page.isVisible('#lizenz-vorteile-block')) fail('Lizenzdialog verspricht Pro-Funktionen, die Free schon hat');
+  if (await page.getAttribute('#lizenz-kaufen', 'href') !== 'https://lizenz.zumpelars.de/kaufen/lz-loops') fail('Link „Pro kaufen“ falsch');
   await page.click('#lizenz-dialog summary');
   await page.fill('#lizenz-feld', '{"format":"lz-lizenz/1"}');
   await page.click('#lizenz-einspielen');
@@ -131,8 +133,9 @@ try {
   await page.fill('#dauer', '4'); await page.dispatchEvent('#dauer', 'input');
   await page.click('[data-step="ausgeben"]');
   await page.waitForTimeout(500);
-  await page.evaluate(() => document.querySelectorAll('#formate input').forEach((i) => { i.checked = ['h264', 'prores'].includes(i.value) && !i.disabled; i.dispatchEvent(new Event('change')); }));
-  if (!(await page.isDisabled('#formate input[value="prores"]'))) fail('ProRes ist ohne Pro wählbar');
+  // Bestandsschutz: was 0.2.0 frei exportiert hat, bleibt ohne Lizenz wählbar
+  if (await page.$('#formate label.pro-gesperrt')) fail('Exportformat ohne Pro gesperrt (Bestandsschutz verletzt)');
+  await page.evaluate(() => document.querySelectorAll('#formate input').forEach((i) => { i.checked = i.value === 'h264' && !i.disabled; i.dispatchEvent(new Event('change')); }));
   if (await page.isDisabled('#rendern')) throw new Error('Rendern gesperrt: ' + await page.textContent('#ausgabe-info') + ' / ' + await page.textContent('#server-hinweis'));
   await page.click('#rendern');
   await page.waitForFunction(() => document.querySelectorAll('#ergebnisse li').length > 0 || (!document.querySelector('#toast').hidden && !/fertig/.test(document.querySelector('#toast').textContent)), null, { timeout: 300000 })

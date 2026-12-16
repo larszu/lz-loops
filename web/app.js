@@ -456,7 +456,7 @@ async function refreshServer() {
     hint.hidden = false;
     hint.textContent = 'ffmpeg wurde nicht gefunden. Installiere es (Mac: brew install ffmpeg) und starte den Server neu.';
   } else hint.hidden = true;
-  const chosen = JSON.parse(localStorage.getItem('lz-loops-codecs') || '["h264"]');
+  const chosen = JSON.parse(localStorage.getItem('lz-loops-codecs') || '["prores"]');
   for (const [key, c] of Object.entries(server?.codecs || {})) {
     const l = document.createElement('label');
     const frei = Lizenz.codecErlaubt(key);
@@ -650,6 +650,10 @@ function zeigeLizenz(meldungText, art) {
   stand.textContent = Lizenz.text();
   stand.dataset.edition = pro ? 'pro' : 'free';
   $('#lizenz-entfernen').hidden = !Lizenz.zustand();
+  const vorteile = Lizenz.proVorteile();
+  $('#lizenz-vorteile').replaceChildren(...vorteile.map((t) => Object.assign(document.createElement('li'), { textContent: t })));
+  $('#lizenz-vorteile-block').hidden = !vorteile.length;
+  $('#lizenz-alles-frei').hidden = vorteile.length > 0;
   const m = $('#lizenz-meldung');
   m.hidden = !meldungText;
   m.textContent = meldungText || '';

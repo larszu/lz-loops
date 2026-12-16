@@ -168,11 +168,11 @@ Geschrieben wird über **ffmpeg**: in der App über das mitgelieferte GPLv3-ffmp
 
 ## Free und Pro
 
-LZ Loops startet als **Free**. Damit schreibst du H.264 und PNG bis 1920 × 1080, ohne Ablauf. **Pro** schaltet zusätzlich ProRes, HAP und DXV frei sowie Videos größer als 1920 × 1080.
+LZ Loops startet als **Free**, ohne Ablauf und ohne Konto. In dieser Version sind alle Funktionen in Free enthalten, auch ProRes, HAP, DXV und Videos größer als 1920 × 1080. Eine Pro-Lizenz lässt sich schon einspielen.
 
 Die Lizenz ist eine Datei (`.lzlizenz`). Du spielst sie unter **Free** bzw. **Pro** in der Kopfzeile ein (bei schmalem Fenster unter **Mehr**). Die Prüfung läuft offline, ohne Konto und ohne Bindung an einen Rechner. Ein Kauf enthält 12 Monate Updates. Versionen, die in dieser Zeit erscheinen, bleiben dauerhaft Pro.
 
-Technik: Die Prüfbibliothek ist eine Vendor-Kopie aus `larszu/lz-lizenz` in `web/lizenz/`. Die Anbindung steckt in `web/lizenz-app.js`, die Tests in `tests/lizenz.test.mjs`. Beim Release setzt `scripts/release-datum.mjs` das Erscheinungsdatum.
+Technik: Die Prüfbibliothek ist eine Vendor-Kopie aus `larszu/lz-lizenz` in `web/lizenz/`. Die Anbindung steckt in `web/lizenz-app.js`, die Tests in `tests/lizenz.test.mjs`. Beim Release setzt `scripts/release-datum.mjs` das Erscheinungsdatum aus dem Datum des Release-Tags. `scripts/lizenz-schluessel.mjs` (`npm run lizenz:schluessel`, läuft vor jedem `dist:*` und im Release-Workflow) bricht ab, wenn kein öffentlicher Produktivschlüssel eingetragen ist oder der Testschlüssel aus `lz-lizenz/testvektoren` drinsteht. Pro-Stellen fragen `darfFunktion()` mit den Funktionsnamen aus `lz-lizenz/katalog/produkte.json`. `NOCH_FREI` in `web/lizenz-app.js` hält Funktionen frei, die der Katalog als Pro führt, die 0.2.0 aber frei ausgeliefert hat; erst wer einen Eintrag dort löscht, sperrt die Funktion hinter Pro.
 
 ## Aufbau
 

@@ -15,10 +15,12 @@
     "ffmpeg:fetch": "node scripts/ffmpeg-fetch.mjs",
     "notices": "node scripts/notices.mjs",
     "handbuch:bilder": "node scripts/handbuch-bilder.mjs",
-    "dist:mac": "node scripts/ffmpeg-fetch.mjs darwin-arm64 && node scripts/notices.mjs && electron-builder --config electron-builder.cjs --mac",
-    "dist:win": "node scripts/ffmpeg-fetch.mjs win32-x64 && node scripts/notices.mjs && electron-builder --config electron-builder.cjs --win",
-    "dist:linux": "node scripts/ffmpeg-fetch.mjs linux-x64 && node scripts/notices.mjs && electron-builder --config electron-builder.cjs --linux",
-    "mcp": "node mcp/server.mjs"
+    "dist:mac": "node scripts/lizenz-schluessel.mjs && node scripts/ffmpeg-fetch.mjs darwin-arm64 && node scripts/notices.mjs && electron-builder --config electron-builder.cjs --mac",
+    "dist:win": "node scripts/lizenz-schluessel.mjs && node scripts/ffmpeg-fetch.mjs win32-x64 && node scripts/notices.mjs && electron-builder --config electron-builder.cjs --win",
+    "dist:linux": "node scripts/lizenz-schluessel.mjs && node scripts/ffmpeg-fetch.mjs linux-x64 && node scripts/notices.mjs && electron-builder --config electron-builder.cjs --linux",
+    "mcp": "node mcp/server.mjs",
+    "lizenz:schluessel": "node scripts/lizenz-schluessel.mjs",
+    "release:datum": "node scripts/release-datum.mjs"
   },
   "devDependencies": {
     "electron": "^45.0.0",
