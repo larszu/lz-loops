@@ -4,6 +4,7 @@ import { setupCreator, savedImage } from './create.js';
 import { LOOKS, PALETTES, PARAMS, FINISHES, TEXTSTYLES } from './looks.js';
 import { Renderer } from './renderer.js';
 import { CAM_PARAMS, CAM_GROUPS, CAM_PRESETS, CAM_FORMATS, applyCamPreset, camDefaults } from './displaycam.js';
+import * as Lizenz from './lizenz-app.js';
 import { SCREENS, defaultState, lookDefaults, sanitize, encodeCode, decodeCode, frameCount, drawText, textKey } from './state.js';
 
 const $ = (s) => document.querySelector(s);
@@ -455,11 +456,14 @@ async function refreshServer() {
     hint.hidden = false;
     hint.textContent = 'ffmpeg wurde nicht gefunden. Installiere es (Mac: brew install ffmpeg) und starte den Server neu.';
   } else hint.hidden = true;
-  const chosen = JSON.parse(localStorage.getItem('lz-loops-codecs') || '["prores"]');
+  const chosen = JSON.parse(localStorage.getItem('lz-loops-codecs') || '["h264"]');
   for (const [key, c] of Object.entries(server?.codecs || {})) {
     const l = document.createElement('label');
-    l.className = c.available ? '' : 'aus';
-    l.innerHTML = `<input type="checkbox" value="${key}" ${c.available ? '' : 'disabled'} ${c.available && chosen.includes(key) ? 'checked' : ''}> ${c.label}${c.available ? '' : ' <small>– dieses ffmpeg kann es nicht schreiben</small>'}`;
+    const frei = Lizenz.codecErlaubt(key);
+    const ok = c.available && frei;
+    l.className = !c.available ? 'aus' : frei ? '' : 'pro-gesperrt';
+    const zusatz = !c.available ? ' <small>– dieses ffmpeg kann es nicht schreiben</small>' : frei ? '' : ' <small>– mit Pro</small>';
+    l.innerHTML = `<input type="checkbox" value="${key}" ${ok ? '' : 'disabled'} ${ok && chosen.includes(key) ? 'checked' : ''}> ${c.label}${zusatz}`;
     l.querySelector('input').onchange = () => {
       localStorage.setItem('lz-loops-codecs', JSON.stringify(selectedCodecs()));
       updateExportInfo();
@@ -482,10 +486,13 @@ function updateExportInfo() {
   const n = frameCount(state);
   const v = Number($('#varianten').value);
   const tooBig = state.width > MAX || state.height > MAX;
+  const nurPro = !Lizenz.groesseErlaubt(state.width, state.height);
   $('#ausgabe-info').textContent = tooBig
     ? `Diese Grafikkarte rendert höchstens ${MAX} Pixel je Seite.`
-    : `${v > 1 ? `${v} Loops à ` : ''}${n} Bilder in ${state.width} × ${state.height}. Ziel: ${server?.outDir || 'Downloads'}`;
-  $('#rendern').disabled = !server?.ffmpeg || !selectedCodecs().length || tooBig || busy;
+    : nurPro
+      ? `${state.width} × ${state.height} schreibt LZ Loops Pro. Free schreibt bis 1920 × 1080.`
+      : `${v > 1 ? `${v} Loops à ` : ''}${n} Bilder in ${state.width} × ${state.height}. Ziel: ${server?.outDir || 'Downloads'}`;
+  $('#rendern').disabled = !server?.ffmpeg || !selectedCodecs().length || tooBig || nurPro || busy;
 }
 $('#varianten').onchange = updateExportInfo;
 
@@ -632,5 +639,53 @@ renderColors();
 renderDesigns();
 syncUi();
 refreshServer();
+
+// ---------- Lizenz ----------
+function zeigeLizenz(meldungText, art) {
+  const pro = Lizenz.pro();
+  const knopf = $('#lizenz');
+  knopf.textContent = pro ? 'Pro' : 'Free';
+  knopf.dataset.edition = pro ? 'pro' : 'free';
+  const stand = $('#lizenz-stand');
+  stand.textContent = Lizenz.text();
+  stand.dataset.edition = pro ? 'pro' : 'free';
+  $('#lizenz-entfernen').hidden = !Lizenz.zustand();
+  const m = $('#lizenz-meldung');
+  m.hidden = !meldungText;
+  m.textContent = meldungText || '';
+  m.className = 'melden' + (art ? ' ' + art : '');
+}
+async function lizenzEinspielen(inhalt) {
+  const ergebnis = await Lizenz.einspielen(inhalt);
+  if (ergebnis.gueltig) {
+    zeigeLizenz();
+    $('#lizenz-dialog').close();
+    toast(Lizenz.pro() ? 'LZ Loops Pro ist freigeschaltet' : Lizenz.text(ergebnis));
+  } else zeigeLizenz(Lizenz.text(ergebnis), ergebnis.grund === 'updates-abgelaufen' ? 'warn' : 'fehler');
+  refreshServer();
+}
+$('#lizenz-kaufen').href = Lizenz.KAUFEN;
+$('#lizenz').onclick = () => {
+  $('#lizenz-feld').value = '';
+  $('#lizenz-datei').value = '';
+  zeigeLizenz();
+  $('#lizenz-dialog').showModal();
+};
+$('#lizenz-datei').onchange = async (e) => {
+  const datei = e.target.files?.[0];
+  if (datei) await lizenzEinspielen(await datei.text());
+};
+$('#lizenz-einspielen').onclick = async () => {
+  const inhalt = $('#lizenz-feld').value.trim();
+  if (!inhalt) return zeigeLizenz('Lizenzdatei wählen oder den Text der Lizenz einfügen.', 'warn');
+  await lizenzEinspielen(inhalt);
+};
+$('#lizenz-entfernen').onclick = () => {
+  Lizenz.entfernen();
+  zeigeLizenz();
+  refreshServer();
+  toast('Lizenz entfernt. LZ Loops läuft als Free.');
+};
+Lizenz.ladeGespeicherte().catch(() => {}).finally(() => { zeigeLizenz(); refreshServer(); });
 queueThumbs();
 requestAnimationFrame(frame);

@@ -28,6 +28,18 @@ try {
   await page.goto(`http://127.0.0.1:${PORT}/`);
   await page.waitForTimeout(1500);
 
+  // Lizenz: Free ist Standard, der Dialog weist Unsinn ab und schließt mit Esc
+  if (await page.textContent('#lizenz') !== 'Free') fail('Lizenzknopf zeigt nicht Free');
+  await page.evaluate(() => document.querySelector('#lizenz').click());
+  await page.waitForSelector('#lizenz-dialog[open]');
+  await page.click('#lizenz-dialog summary');
+  await page.fill('#lizenz-feld', '{"format":"lz-lizenz/1"}');
+  await page.click('#lizenz-einspielen');
+  await page.waitForSelector('#lizenz-meldung:not([hidden])');
+  if (!/Lizenz/.test(await page.textContent('#lizenz-meldung'))) fail('Lizenzdialog: keine Fehlermeldung');
+  await page.keyboard.press('Escape');
+  if (await page.$('#lizenz-dialog[open]')) fail('Lizenzdialog schließt nicht mit Esc');
+
   const result = await page.evaluate(async () => {
     const { LOOKS, FINISHES } = await import('./looks.js');
     const { Renderer } = await import('./renderer.js');
@@ -120,6 +132,7 @@ try {
   await page.click('[data-step="ausgeben"]');
   await page.waitForTimeout(500);
   await page.evaluate(() => document.querySelectorAll('#formate input').forEach((i) => { i.checked = ['h264', 'prores'].includes(i.value) && !i.disabled; i.dispatchEvent(new Event('change')); }));
+  if (!(await page.isDisabled('#formate input[value="prores"]'))) fail('ProRes ist ohne Pro wählbar');
   if (await page.isDisabled('#rendern')) throw new Error('Rendern gesperrt: ' + await page.textContent('#ausgabe-info') + ' / ' + await page.textContent('#server-hinweis'));
   await page.click('#rendern');
   await page.waitForFunction(() => document.querySelectorAll('#ergebnisse li').length > 0 || (!document.querySelector('#toast').hidden && !/fertig/.test(document.querySelector('#toast').textContent)), null, { timeout: 300000 })

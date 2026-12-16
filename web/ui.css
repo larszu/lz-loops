@@ -357,7 +357,7 @@ summary {
   border-color: var(--focus);
 }
 /* Only the content scrolls. A short viewport lets the footer scroll too. */
-dialog:is(.workspace, .ly-dialog, #code-dialog) {
+dialog:is(.workspace, .ly-dialog, #code-dialog, #lizenz-dialog) {
   --pad: clamp(14px, 2.4vw, 24px);
   padding: 0;
   overflow: hidden;
@@ -734,4 +734,48 @@ dialog.workspace footer {
   .btn.primaer:hover {
     transform: none;
   }
+}
+
+/* Lizenz */
+a.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  text-decoration: none;
+}
+.lizenz-knopf[data-edition='pro'] {
+  color: var(--accent);
+  font-weight: 700;
+}
+.lizenz-stand {
+  margin: 0 0 12px;
+  padding: 10px 12px;
+  border-radius: var(--radius-m);
+  background: var(--surface-2);
+  font-weight: 600;
+}
+.lizenz-stand[data-edition='pro'] {
+  background: var(--accent-soft);
+  color: var(--text-strong);
+}
+.lizenz-vorteile {
+  margin: 0 0 12px;
+  padding-left: 1.2em;
+  line-height: 1.6;
+}
+.lizenz-text summary {
+  cursor: pointer;
+  min-height: 32px;
+  font-size: 0.875rem;
+  color: var(--text-muted);
+}
+.lizenz-text textarea {
+  width: 100%;
+  font: 0.8125rem ui-monospace, monospace;
+}
+#formate label.pro-gesperrt {
+  opacity: 0.6;
+}
+#formate label.pro-gesperrt small {
+  color: var(--text-muted);
 }

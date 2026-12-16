@@ -54,6 +54,8 @@ jobs:
         env:
           TAG: ${{ needs.release.outputs.tag }}
         run: npm version "${TAG#v}" --no-git-tag-version --allow-same-version
+      - name: Erscheinungsdatum für die Lizenzprüfung
+        run: node scripts/release-datum.mjs
       - run: node --test tests/server.test.mjs tests/anticipation.test.mjs tests/song.test.mjs
       - name: DeckLink für macOS bauen
         if: runner.os == 'macOS'
