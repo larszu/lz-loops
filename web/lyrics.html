@@ -152,9 +152,11 @@
     <label class="chip"><input type="radio" name="ik" value="file"> Datei (.txt .lrc .srt .vtt)</label>
     <label class="chip"><input type="radio" name="ik" value="youtube"> YouTube-Adresse</label>
     <label class="chip"><input type="radio" name="ik" value="video"> Lyric-Video (Texterkennung)</label>
+    <label class="chip"><input type="radio" name="ik" value="bibel"> Bibelstelle</label>
   </div>
   <textarea id="iText" aria-label="Songtext" rows="9" placeholder="Songtext hier einfügen – eine Zeile pro Zeile. LRC ([mm:ss.xx]) wird mit Timing übernommen."></textarea>
   <div class="zeile"><input type="file" id="iFile"> <input aria-label="YouTube-Adresse" id="iUrl" class="ly-feld" placeholder="https://www.youtube.com/watch?v=…"></div>
+  <div class="zeile"><input aria-label="Bibelstelle" id="iBibel" class="ly-feld" placeholder="Bibelstelle, z. B. Joh 3,16-18 oder „Römer 8 Vers 1 bis 4“"> <input type="file" id="iBibelDatei" accept=".json" aria-label="Bibeldatei (JSON)"></div>
   <div class="zeile">
     <label>Aufteilung <select id="iMode"><option value="half">Halbsätze</option><option value="word">Einzelne Wörter</option><option value="words">N Wörter</option><option value="line" selected>Ganze Zeilen</option></select></label>
     <label>N <input type="number" id="iN" value="3" min="1" class="ly-zahl"></label>
