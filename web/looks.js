@@ -13,7 +13,7 @@ uniform int u_ncol;
 out vec4 o;
 #define TAU 6.28318530718
 
-// 4D-Simplex-Rauschen nach Stefan Gustavson / Ashima Arts (MIT, siehe THIRD_PARTY.md)
+// 4D-Simplex-Rauschen nach Stefan Gustavson / Ashima Arts (MIT, siehe THIRD_PARTY_NOTICES.md)
 vec4 mod289(vec4 x){return x-floor(x*(1.0/289.0))*289.0;}
 float mod289(float x){return x-floor(x*(1.0/289.0))*289.0;}
 vec4 permute(vec4 x){return mod289(((x*34.0)+10.0)*x);}

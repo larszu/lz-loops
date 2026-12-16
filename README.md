@@ -17,9 +17,11 @@ Hell, dunkel oder automatisch nach System: Umschalter oben rechts (A, ☀, ☾).
 
 ## Systemvoraussetzungen
 
-- **Desktop-App**: macOS mit Apple-Chip (arm64), Windows x64 oder Linux x64 (AppImage). Grafik mit WebGL2.
+- **Desktop-App**: macOS 13 Ventura oder neuer mit Apple-Chip (arm64, kein Intel-Paket), Windows 10/11 x64 oder Linux x64 als AppImage (noch unterstützte Ubuntu-, Fedora- oder Debian-Fassung). Die Mindestversionen stammen aus Electron 45. Grafik mit WebGL2. Arbeitsspeicher und GPU-Leistung: nicht geprüft. Windows und Linux: auf echter Hardware nicht geprüft.
 - **Aus dem Quelltext**: Node.js 22 oder neuer, ffmpeg im PATH.
 - **Optional**: whisper.cpp für Audio-Timing und Live-Untertitel, yt-dlp und Deno für den YouTube-Import, Tesseract für Texterkennung, Blackmagic Desktop Video für DeckLink/UltraStudio (nur Mac).
+
+Kurzes Handbuch mit Bildern: [docs/handbuch](docs/handbuch/README.md). Update-Weg, Absturzverhalten und Installer: [docs/verkaufsreife.md](docs/verkaufsreife.md).
 
 ## So arbeitest du damit
 
@@ -192,7 +194,7 @@ npm run dist:mac    # bzw. dist:win, dist:linux → release/
 
 Eine neue Version in `scripts/release-version.txt` auf main oder ein Tag `vX.Y.Z` baut über `.github/workflows/release.yml` die dmg, die exe und das AppImage und hängt sie zusammen mit den ffmpeg-Quellen (GPLv3) an die Release.
 
-Fremdbestandteile: siehe [THIRD_PARTY.md](THIRD_PARTY.md).
+Fremdbestandteile und ihre Lizenzen: [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
 ## Lizenz
 
