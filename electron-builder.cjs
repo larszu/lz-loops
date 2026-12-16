@@ -33,7 +33,7 @@ function afterPack(ctx) {
   }
 }
 
-module.exports = {
+const basis = {
   appId: 'de.zumpelars.lzloops',
   productName: 'LZ Loops',
   copyright: `Copyright © ${new Date().getFullYear()} Lars Zumpe`,
@@ -56,3 +56,7 @@ module.exports = {
   linux: { extraResources: resources('linux'), target: [{ target: 'AppImage' }], category: 'AudioVideo', maintainer: 'Lars Zumpe' },
   publish: [{ provider: 'github', owner: 'larszu', repo: 'lz-loops', releaseType: 'release' }],
 };
+
+// Signierung: nur mit gesetzten Secrets (siehe scripts/signierung.cjs), sonst wie bisher ad hoc.
+const { anwenden } = require('./scripts/signierung.cjs');
+module.exports = anwenden(basis, { entitlements: 'build/entitlements.mac.plist' });
