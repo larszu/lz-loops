@@ -40,7 +40,7 @@ Designs und Lizenz liegen im `localStorage` des Studios, gebunden an den Ursprun
 
 | Paket | Lizenzfenster | Inhalt |
 |---|---|---|
-| Windows (NSIS, `oneClick: false`) | ja | `build/LICENSE-ENTWURF.txt`: gemeinsamer EULA-ENTWURF (Lizenzbedingungen Fassung 0.1 aus larszu/lz-lizenz, Prüfstand Rechtsentwurf Fassung 002), deutsch und englisch, als Entwurf gekennzeichnet; UTF-8 mit BOM für NSIS |
+| Windows (NSIS, `oneClick: false`) | ja | `build/LICENSE-ENTWURF.txt`: gemeinsamer EULA-ENTWURF (Lizenzbedingungen Fassung 0.2 vom 22.12.2026 aus larszu/lz-lizenz, `rechtstexte/`), deutsch und englisch, als Entwurf gekennzeichnet; UTF-8 mit BOM für NSIS |
 | macOS (DMG, ZIP) | nein | DMG ohne `license` |
 | Linux (AppImage) | nein | AppImage hat kein Lizenzfenster |
 
