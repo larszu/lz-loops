@@ -53,7 +53,7 @@ const basis = {
     gatekeeperAssess: false,
   },
   win: { icon: 'build/icon.ico', target: [{ target: 'nsis', arch: ['x64'] }], extraResources: resources('win') },
-  // Lizenzfenster des Windows-Installers: gemeinsamer EULA-ENTWURF (Fassung 0.1 aus lz-lizenz, nicht final),
+  // Lizenzfenster des Windows-Installers: gemeinsamer EULA-ENTWURF (Fassung 0.2 aus lz-lizenz, nicht final),
   // UTF-8 mit BOM, damit NSIS die Umlaute richtig zeigt. macOS-DMG und AppImage haben kein Lizenzfenster.
   nsis: { license: 'build/LICENSE-ENTWURF.txt', oneClick: false, allowToChangeInstallationDirectory: true, perMachine: false },
   linux: { icon: 'build/icon.png', extraResources: resources('linux'), target: [{ target: 'AppImage' }], category: 'AudioVideo', maintainer: 'Lars Zumpe' },
