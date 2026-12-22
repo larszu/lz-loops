@@ -661,7 +661,8 @@ function zeigeLizenz(meldungText, art) {
 }
 async function lizenzEinspielen(inhalt) {
   const ergebnis = await Lizenz.einspielen(inhalt);
-  if (ergebnis.gueltig) {
+  if (ergebnis.behalten) zeigeLizenz(`Diese Lizenzdatei ist älter als deine eingespielte. Die neuere (Updates bis ${ergebnis.lizenz.updatesBis}) bleibt.`, 'warn');
+  else if (ergebnis.gueltig) {
     zeigeLizenz();
     $('#lizenz-dialog').close();
     toast(Lizenz.pro() ? 'LZ Loops Pro ist freigeschaltet' : Lizenz.text(ergebnis));

@@ -80,10 +80,19 @@ export async function ladeGespeicherte({ speicher = globalThis.localStorage, sch
   return ergebnis;
 }
 
-/** Neue Lizenz einspielen. Gespeichert wird nur, was zu LZ Loops gehört und echt signiert ist. */
+/**
+ * Neue Lizenz einspielen. Gespeichert wird nur, was zu LZ Loops gehört und echt signiert ist. Nach einer Verlängerung hat
+ * man zwei Dateien: Die ältere ersetzt die neuere nicht; dann kommt das Ergebnis der neueren mit `behalten: true` zurück.
+ */
 export async function einspielen(inhalt, { speicher = globalThis.localStorage, schluessel = SCHLUESSEL } = {}) {
   const ergebnis = await pruefe(String(inhalt).trim(), schluessel);
   if (ergebnis.gueltig || ergebnis.grund === 'updates-abgelaufen') {
+    const da = speicher?.getItem(SPEICHER);
+    const bisher = da ? await pruefe(da, schluessel) : undefined;
+    if ((bisher?.gueltig || bisher?.grund === 'updates-abgelaufen') && bisher.lizenz.updatesBis > ergebnis.lizenz.updatesBis) {
+      setzeLizenz(PRODUKT, bisher);
+      return { ...bisher, behalten: true };
+    }
     speicher?.setItem(SPEICHER, String(inhalt).trim());
     setzeLizenz(PRODUKT, ergebnis);
   }
