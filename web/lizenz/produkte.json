@@ -1,20 +1,26 @@
 {
-    "version": 1,
-    "hinweis": "Einzige Quelle für Produkte, Editionen und Pro-Funktionen. Kopien in pakete/*/ erzeugt `npm run katalog:sync`; `npm test` prüft den Gleichlauf. Preise sind ein VORSCHLAG (docs/preise.md).",
+    "version": 2,
+    "hinweis": "Einzige Quelle für Produkte, Editionen und Pro-Funktionen. Kopien in pakete/*/ erzeugt `npm run katalog:sync`; `npm test` prüft den Gleichlauf. Preise sind ein VORSCHLAG (docs/preise.md). `lizenzpflicht: false` heißt: Pro-Funktionen sind ausgewiesen, aber noch nicht gesperrt (bis zum Shop-Start, docs/lizenzpflicht.md). `lizenzpruefung: false` heißt: Die App kann noch keine Lizenz annehmen, der Shop darf sie nicht verkaufen. `nameEn` steht nur da, wo der englische Name abweicht.",
     "produkte": {
         "lz-scopes": {
             "name": "LZ Scopes",
             "art": "verkauf",
+            "lizenzpflicht": false,
             "free": [
                 "waveform",
                 "parade",
                 "vektorskop",
                 "histogramm",
-                "kamera",
-                "bildschirm",
-                "datei-8bit"
+                "rtsp",
+                "rtmp"
             ],
             "pro": [
+                "kamera",
+                "bildschirm",
+                "datei-8bit",
+                "datei-16bit",
+                "srt",
+                "testbild",
                 "sdi",
                 "ndi",
                 "decklink",
@@ -27,7 +33,7 @@
                 "qc-log",
                 "aufnahme",
                 "companion",
-                "datei-16bit"
+                "camera-bridge"
             ],
             "preis": {
                 "pro": {
@@ -42,6 +48,7 @@
         "lz-cable-planner": {
             "name": "LZ Cable Planner",
             "art": "verkauf",
+            "lizenzpflicht": false,
             "free": [
                 "zeichnen",
                 "katalog",
@@ -51,8 +58,10 @@
             ],
             "pro": [
                 "projekte-unbegrenzt",
+                "device-library",
+                "eigene-racks",
+                "rentman",
                 "pdf-export",
-                "rack",
                 "stromkreise",
                 "atem-konfig",
                 "videohub-konfig",
@@ -69,28 +78,28 @@
                     "art": "einmalig",
                     "updatesMonate": 12
                 }
-            }
+            },
+            "hinweis": "Ein Projekt = einmal „Neu anlegen“ und darin einen Plan gestalten. Ein zweites „Neu anlegen“ ist Pro; vorhandene Projekte bleiben immer öffnen- und exportierbar."
         },
         "lz-photobooth": {
             "name": "LZ Fotobox",
+            "nameEn": "LZ Photobooth",
             "art": "verkauf",
-            "free": [
+            "lizenzpflicht": false,
+            "nurPro": true,
+            "free": [],
+            "pro": [
                 "kiosk",
                 "kamera",
                 "druck",
                 "galerie",
-                "ein-design"
-            ],
-            "pro": [
+                "designs",
                 "qr-freigabe",
-                "designs-unbegrenzt",
                 "collagen",
                 "spielmodus",
                 "editor",
                 "manager",
-                "fernwartung",
-                "signierte-updates",
-                "branding-entfernen"
+                "fernwartung"
             ],
             "preis": {
                 "pro": {
@@ -100,11 +109,13 @@
                     "art": "einmalig",
                     "updatesMonate": 12
                 }
-            }
+            },
+            "hinweis": "Keine Free-Version. Signierte Updates sind immer aktiv und keine Funktion. Eigene Vermietboxen laufen mit einer Hauslizenz (docs/lizenzpflicht.md)."
         },
         "lz-loops": {
             "name": "LZ Loops",
             "art": "verkauf",
+            "lizenzpflicht": false,
             "free": [
                 "looks-basis",
                 "export-h264",
@@ -139,6 +150,7 @@
         "lz-media-station": {
             "name": "LZ Media Station",
             "art": "verkauf",
+            "lizenzpflicht": false,
             "free": [
                 "ein-bildschirm",
                 "playlist",
@@ -147,8 +159,10 @@
             ],
             "pro": [
                 "bildschirme-unbegrenzt",
-                "layouts",
                 "wochenprogramm",
+                "zeitplan",
+                "verwaltung",
+                "layouts",
                 "widgets",
                 "ausloeser",
                 "proof-of-play",
@@ -165,11 +179,13 @@
                     "updatesMonate": 12
                 }
             },
-            "hinweis": "Eine Pro-Lizenz gilt je Standort für bis zu 5 Bildschirme (EULA); nicht technisch erzwungen."
+            "hinweis": "Free: ein Display, keine Wochen- und Zeitpläne. Pro: Verwaltung (Station Manager, mehrere Stationen) und alles Weitere. Eine Pro-Lizenz gilt je Standort für bis zu 5 Bildschirme (EULA); nicht technisch erzwungen. Bestehende Installationen laufen nach einem Update weiter (docs/lizenzpflicht.md)."
         },
         "lz-streamer": {
             "name": "LZ Streamer",
             "art": "verkauf",
+            "lizenzpruefung": false,
+            "lizenzpflicht": false,
             "free": [
                 "srt-encoder",
                 "srt-decoder",
@@ -201,15 +217,18 @@
         "lz-camera-bridge": {
             "name": "LZ Camera Bridge",
             "art": "verkauf",
-            "hinweis": "Die OptikDock-Hardware enthält eine Pro-Lizenz der Camera Bridge (Ausstellung über Angebot/Rechnung, nicht über den Online-Checkout).",
+            "lizenzpruefung": false,
+            "lizenzpflicht": false,
             "free": [
+                "visca-ip",
+                "atem",
                 "ptz",
                 "virtuelles-rcp",
-                "zwei-kameras",
                 "tally-basis"
             ],
             "pro": [
-                "kameras-unbegrenzt",
+                "kameras-weitere-protokolle",
+                "mischer-weitere",
                 "shading",
                 "szenen",
                 "kreuzschiene",
@@ -219,6 +238,7 @@
                 "leitstand",
                 "mitschnitt"
             ],
+            "hinweis": "Free steuert nur VISCA-over-IP-Kameras und ATEM-Mischer; alle anderen Kamera-Protokolle und Mischer sind Pro. Die OptikDock-Hardware enthält eine Pro-Lizenz der Camera Bridge (Ausstellung über Angebot/Rechnung, nicht über den Online-Checkout).",
             "preis": {
                 "pro": {
                     "betragCent": 24900,
