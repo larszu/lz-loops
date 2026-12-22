@@ -97,7 +97,8 @@ test('Import: Video nur aus dem Upload-Ordner', async () => {
 
 describe('Export', { skip: !hasFfmpeg && 'ffmpeg fehlt' }, () => {
   const enc = hasFfmpeg ? spawnSync('ffmpeg', ['-hide_banner', '-encoders'], { encoding: 'utf8' }).stdout : '';
-  const codecs = ['prores4444', 'png_seq', 'h264_preview', 'hap_alpha'].filter((c) => enc.includes({ prores4444: ' prores_ks ', png_seq: ' png ', h264_preview: ' libx264 ', hap_alpha: ' hap ' }[c]));
+  // H.264: libx264 (System-ffmpeg) oder der System-Encoder des LGPL-Baus (electron/h264.cjs)
+  const codecs = ['prores4444', 'png_seq', 'h264_preview', 'hap_alpha'].filter((c) => ({ prores4444: / prores_ks /, png_seq: / png /, h264_preview: / (libx264|h264_videotoolbox|h264_mf) /, hap_alpha: / hap / })[c].test(enc));
   const frame = (w, h, a) => { const b = new Uint8Array(w * h * 4); for (let i = 0; i < b.length; i += 4) { b[i] = 255; b[i + 1] = 128; b[i + 3] = a; } return b; };
   const probe = (f, entries) => spawnSync('ffprobe', ['-v', 'error', '-select_streams', 'v:0', '-show_entries', entries, '-of', 'default=nw=1', f], { encoding: 'utf8' }).stdout;
 

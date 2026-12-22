@@ -1,11 +1,11 @@
-// Taken from lz-scopes (scripts/ffmpeg-fetch.mjs), same build and the same checks.
+// Taken from lz-scopes (scripts/ffmpeg-fetch.mjs); LZ Loops uses its LGPL build (LZS_FFMPEG_LICENSE=lgpl).
 /**
  * Fetches the redistributable ffmpeg build of scripts/ffmpeg-builds.json into
  * vendor/ffmpeg/<target>/ and checks it:
  *   - SHA-256 of every download against the manifest
- *   - configure line: no --enable-nonfree, and libsrt and libx264 present
+ *   - configure line: LGPL only (no --enable-gpl, no --enable-nonfree, no x264/x265), libsnappy (HAP) present
  *
- *   node scripts/ffmpeg-fetch.mjs                     host target (darwin-arm64, win32-x64, linux-x64)
+ *   node scripts/ffmpeg-fetch.mjs                     host target (darwin-arm64, darwin-x64, win32-x64, linux-x64)
  *   node scripts/ffmpeg-fetch.mjs win32-x64           any target, from any OS (no lipo needed)
  *   node scripts/ffmpeg-fetch.mjs --source            source archives (release assets) → vendor/ffmpeg/sources/
  *
@@ -54,7 +54,10 @@ function extract(archive, dir) {
 export function configureFlags(files) {
   const flags = new Set();
   for (const f of files) {
-    const text = readFileSync(f).toString('latin1');
+    let text = readFileSync(f).toString('latin1');
+    // BUILD-INFO.txt: only the configure line counts; its source table names licences
+    // like "GPL (with --enable-gpl)", which is not a flag of this build
+    if (/\.txt$/i.test(f)) text = text.split(/\r?\n/).filter((l) => l.startsWith('configuration:')).join('\n');
     for (const m of text.matchAll(/--enable-[a-z0-9_-]+/g)) flags.add(m[0]);
   }
   return flags;
@@ -63,7 +66,9 @@ export function configureFlags(files) {
 export function checkFlags(flags) {
   const problems = [];
   if (flags.has('--enable-nonfree')) problems.push('--enable-nonfree (nicht weitergebbar)');
-  for (const need of ['--enable-gpl', '--enable-libsrt', '--enable-libx264']) if (!flags.has(need)) problems.push(`${need} fehlt`);
+  // LZ Loops liefert nur LGPL aus: kein GPL-Code (x264, x265 …) im mitgelieferten ffmpeg
+  for (const bad of ['--enable-gpl', '--enable-libx264', '--enable-libx265']) if (flags.has(bad)) problems.push(`${bad} (GPL, nicht im LGPL-Bau)`);
+  for (const need of ['--enable-libsnappy']) if (!flags.has(need)) problems.push(`${need} fehlt (HAP)`);
   return problems;
 }
 
