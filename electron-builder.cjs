@@ -43,6 +43,7 @@ const basis = {
   npmRebuild: false,
   afterPack,
   mac: {
+    icon: 'build/icon.icns',
     extraResources: resources('mac'),
     extendInfo: { NSMicrophoneUsageDescription: 'LZ Loops verwendet das gewählte Mikrofon für lokale Live-Untertitel.' },
     category: 'public.app-category.video',
@@ -51,11 +52,11 @@ const basis = {
     hardenedRuntime: signed,
     gatekeeperAssess: false,
   },
-  win: { target: [{ target: 'nsis', arch: ['x64'] }], extraResources: resources('win') },
+  win: { icon: 'build/icon.ico', target: [{ target: 'nsis', arch: ['x64'] }], extraResources: resources('win') },
   // Lizenzfenster des Windows-Installers: gemeinsamer EULA-ENTWURF (Fassung 0.1 aus lz-lizenz, nicht final),
   // UTF-8 mit BOM, damit NSIS die Umlaute richtig zeigt. macOS-DMG und AppImage haben kein Lizenzfenster.
   nsis: { license: 'build/LICENSE-ENTWURF.txt', oneClick: false, allowToChangeInstallationDirectory: true, perMachine: false },
-  linux: { extraResources: resources('linux'), target: [{ target: 'AppImage' }], category: 'AudioVideo', maintainer: 'Lars Zumpe' },
+  linux: { icon: 'build/icon.png', extraResources: resources('linux'), target: [{ target: 'AppImage' }], category: 'AudioVideo', maintainer: 'Lars Zumpe' },
   publish: [{ provider: 'github', owner: 'larszu', repo: 'lz-loops', releaseType: 'release' }],
 };
 
