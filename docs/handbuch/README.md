@@ -21,7 +21,7 @@ Die Mindestversionen der Betriebssysteme stammen aus Electron 45, auf dem die Ap
 
 Unter [Releases](https://github.com/larszu/lz-loops/releases/latest) liegen:
 
-- `LZ.Loops-<version>-arm64.dmg` für den Mac: öffnen und LZ Loops in den Programme-Ordner ziehen. Ist die App nicht notariell beglaubigt, beim ersten Start mit Rechtsklick › Öffnen bestätigen.
+- `LZ.Loops-<version>-arm64.dmg` für den Mac: öffnen und LZ Loops in den Programme-Ordner ziehen. Die App ist signiert und von Apple notarisiert, sie öffnet mit normalem Doppelklick.
 - `LZ.Loops.Setup.<version>.exe` für Windows: Der Installer zeigt zuerst die Lizenzbedingungen und fragt nach dem Installationsordner.
 - `LZ.Loops-<version>.AppImage` für Linux: ausführbar machen und starten.
 
