@@ -2,6 +2,10 @@ export type Produktart = 'verkauf' | 'freeware';
 export interface Produkt {
     name: string;
     art: Produktart;
+    /** false: Pro-Funktionen sind ausgewiesen, aber noch nicht gesperrt (bis zum Shop-Start). */
+    lizenzpflicht?: boolean;
+    /** true: Es gibt keine Free-Version; ohne Lizenz ist bei aktiver Lizenzpflicht nichts nutzbar. */
+    nurPro?: boolean;
     free?: string[];
     pro?: string[];
     hinweis?: string;

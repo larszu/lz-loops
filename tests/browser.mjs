@@ -3,6 +3,7 @@
 import { checkLayout } from './responsive.mjs';
 import { chromium } from 'playwright';
 import { spawn, execFileSync } from 'node:child_process';
+import { generateKeyPairSync, sign } from 'node:crypto';
 import { mkdtempSync, readdirSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -11,6 +12,46 @@ const PORT = Number(process.env.LZ_TEST_PORT) || 4297;
 const out = mkdtempSync(join(tmpdir(), 'lz-loops-'));
 const srv = spawn(process.execPath, ['electron/server.cjs', '--no-browser'], { env: { ...process.env, LZ_LOOPS_PORT: String(PORT), LZ_LOOPS_OUT: out, LZ_LOOPS_LYRICS_DATA: join(out, 'lyrics') }, stdio: 'inherit' });
 const fail = (m) => { console.error('FEHLER:', m); process.exitCode = 1; };
+
+// Lizenzpflicht an (nur hier im Test, so läuft es ab Shop-Start): Das Studio sperrt Pro-Formate und Größen über
+// 1920 × 1080, eine gültige Lizenz schaltet sie frei. Danach steht alles wieder wie ausgeliefert.
+async function lizenzpflichtProbe(page) {
+  const { privateKey, publicKey } = generateKeyPairSync('ed25519');
+  const daten = Buffer.from(JSON.stringify({ v: 1, id: 'L-BROWSER', produkt: 'lz-loops', edition: 'pro', kaeufer: 'k_' + '0'.repeat(24), ausgestellt: '2026-12-01', updatesBis: '2099-12-31' })).toString('base64url');
+  const lizenz = JSON.stringify({ format: 'lz-lizenz/1', schluessel: 'browser-1', daten, signatur: sign(null, Buffer.from('lz-lizenz/1.' + daten), privateKey).toString('base64url') });
+  const schluessel = { 'browser-1': publicKey.export({ format: 'jwk' }).x };
+  const stand = (pflicht, text) => page.evaluate(async ({ pflicht, text, schluessel }) => {
+    const { setzeLizenzpflicht } = await import('./lizenz/index.js');
+    const App = await import('./lizenz-app.js');
+    setzeLizenzpflicht('lz-loops', pflicht);
+    if (text) await App.einspielen(text, { schluessel }); else App.entfernen();
+    const groesse = (b, h) => {
+      for (const [id, v] of [['#breite', b], ['#hoehe', h]]) { const i = document.querySelector(id); i.value = v; i.dispatchEvent(new Event('change')); }
+      return /schreibt LZ Loops Pro/.test(document.querySelector('#ausgabe-info').textContent);
+    };
+    // Eine unlesbare Eingabe ändert die Lizenz nicht, zeichnet aber Dialog und Formate neu
+    const alt = document.querySelector('#formate label');
+    document.querySelector('#lizenz-feld').value = 'x';
+    await document.querySelector('#lizenz-einspielen').onclick();
+    while (alt.isConnected || !document.querySelector('#formate label')) await new Promise((r) => setTimeout(r, 20));
+    const e = {
+      gesperrt: [...document.querySelectorAll('#formate label.pro-gesperrt input')].map((i) => i.value).sort().join(),
+      nichtWaehlbar: [...document.querySelectorAll('#formate label.pro-gesperrt input')].every((i) => i.disabled),
+      gross: groesse(2560, 1440),
+      knopf: document.querySelector('#lizenz').textContent,
+      vorteile: document.querySelectorAll('#lizenz-vorteile li').length,
+    };
+    groesse(320, 180);
+    return e;
+  }, { pflicht, text, schluessel });
+  const codecs = Object.entries((await (await fetch(`http://127.0.0.1:${PORT}/api/diag`)).json()).codecs);
+  const proFormate = codecs.filter(([k, c]) => c.available && k !== 'h264').map(([k]) => k).sort().join();
+  if (!proFormate) fail('Lizenzpflicht: dieses ffmpeg schreibt kein Pro-Format, die Probe wäre leer');
+  const pruefe = (name, ist, soll) => { if (JSON.stringify(ist) !== JSON.stringify(soll)) fail(`Lizenzpflicht ${name}: ${JSON.stringify(ist)} statt ${JSON.stringify(soll)}`); };
+  pruefe('an, ohne Lizenz', await stand(true), { gesperrt: proFormate, nichtWaehlbar: true, gross: true, knopf: 'Free', vorteile: 4 });
+  pruefe('an, mit Lizenz', await stand(true, lizenz), { gesperrt: '', nichtWaehlbar: true, gross: false, knopf: 'Pro', vorteile: 4 });
+  pruefe('aus wie ausgeliefert', await stand(undefined), { gesperrt: '', nichtWaehlbar: true, gross: false, knopf: 'Free', vorteile: 0 });
+}
 
 try {
   // Warten, bis der Server antwortet
@@ -133,8 +174,9 @@ try {
   await page.fill('#dauer', '4'); await page.dispatchEvent('#dauer', 'input');
   await page.click('[data-step="ausgeben"]');
   await page.waitForTimeout(500);
-  // Bestandsschutz: was 0.2.0 frei exportiert hat, bleibt ohne Lizenz wählbar
-  if (await page.$('#formate label.pro-gesperrt')) fail('Exportformat ohne Pro gesperrt (Bestandsschutz verletzt)');
+  // Lizenzpflicht aus (Katalog): was 0.2.0 frei exportiert hat, bleibt ohne Lizenz wählbar
+  if (await page.$('#formate label.pro-gesperrt')) fail('Exportformat ohne Pro gesperrt, obwohl die Lizenzpflicht aus ist');
+  await lizenzpflichtProbe(page);
   await page.evaluate(() => document.querySelectorAll('#formate input').forEach((i) => { i.checked = i.value === 'h264' && !i.disabled; i.dispatchEvent(new Event('change')); }));
   if (await page.isDisabled('#rendern')) throw new Error('Rendern gesperrt: ' + await page.textContent('#ausgabe-info') + ' / ' + await page.textContent('#server-hinweis'));
   await page.click('#rendern');
