@@ -1,6 +1,6 @@
 {
     "version": 2,
-    "hinweis": "Einzige Quelle für Produkte, Editionen und Pro-Funktionen. Kopien in pakete/*/ erzeugt `npm run katalog:sync`; `npm test` prüft den Gleichlauf. Preise sind ein VORSCHLAG (docs/preise.md). `lizenzpflicht: false` heißt: Pro-Funktionen sind ausgewiesen, aber noch nicht gesperrt (bis zum Shop-Start, docs/lizenzpflicht.md).",
+    "hinweis": "Einzige Quelle für Produkte, Editionen und Pro-Funktionen. Kopien in pakete/*/ erzeugt `npm run katalog:sync`; `npm test` prüft den Gleichlauf. Preise sind ein VORSCHLAG (docs/preise.md). `lizenzpflicht: false` heißt: Pro-Funktionen sind ausgewiesen, aber noch nicht gesperrt (bis zum Shop-Start, docs/lizenzpflicht.md). `lizenzpruefung: false` heißt: Die App kann noch keine Lizenz annehmen, der Shop darf sie nicht verkaufen. `nameEn` steht nur da, wo der englische Name abweicht.",
     "produkte": {
         "lz-scopes": {
             "name": "LZ Scopes",
@@ -83,6 +83,7 @@
         },
         "lz-photobooth": {
             "name": "LZ Fotobox",
+            "nameEn": "LZ Photobooth",
             "art": "verkauf",
             "lizenzpflicht": false,
             "nurPro": true,
@@ -183,6 +184,7 @@
         "lz-streamer": {
             "name": "LZ Streamer",
             "art": "verkauf",
+            "lizenzpruefung": false,
             "lizenzpflicht": false,
             "free": [
                 "srt-encoder",
@@ -215,6 +217,7 @@
         "lz-camera-bridge": {
             "name": "LZ Camera Bridge",
             "art": "verkauf",
+            "lizenzpruefung": false,
             "lizenzpflicht": false,
             "free": [
                 "visca-ip",
