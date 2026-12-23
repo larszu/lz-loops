@@ -205,7 +205,9 @@ function createServer({ webDir = path.join(__dirname, '..', 'web'), outDir = def
         if(typeof body?.license !== 'string' || Buffer.byteLength(body.license)>MAX_LICENSE) throw new UserError('Ungültige Lizenzdatei');
         return send(res,200,await licensePolicy.install(body.license));
       }
-      if (pathname.startsWith('/api/lyrics/') || pathname === '/lyrics.html' || pathname === '/captions.html') licensePolicy.require('Lyrics');
+      // A license removed during an export must not prevent cancelling partial files or stopping hardware.
+      const cleanup = req.method === 'POST' && req.headers.origin === 'http://'+host && (/^\/api\/lyrics\/export\/\w+\/cancel$/.test(pathname) || pathname === '/api/lyrics/deck/stop');
+      if (!cleanup && (pathname.startsWith('/api/lyrics/') || pathname === '/lyrics.html' || pathname === '/captions.html')) licensePolicy.require('Lyrics');
       if (pathname === '/api/displays' || (pathname === '/ausgabe.html' && (url.searchParams.has('wall') || url.searchParams.has('display')))) licensePolicy.require('Videowand');
       if (url.pathname.startsWith('/api/lyrics/deck/')) {
         const action=url.pathname.split('/').pop();

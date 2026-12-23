@@ -70,6 +70,12 @@ test('paid preview is Free without license; actual H.264 and PNG work, direct Pr
       const covered=await (await call(base,'/api/license','POST',{license:make(cutoff)})).json();assert.equal(covered.pro,true);assert.equal(covered.result.lizenz.updatesBis,cutoff);assert.equal(covered.result.lizenz.kaeufer,undefined);
       assert.equal((await call(base,'/lyrics.html')).status,200);assert.equal((await call(base,'/api/displays')).status,200);
       await exportVideo(base,'prores');
+      const active=await call(base,'/api/lyrics/export/start','POST',{project:{name:'Cleanup',width:64,height:36,fps:25,duration:.04,layers:[]},tasks:[{key:'A',codecs:['png_seq']}]});
+      assert.equal(active.status,200,await active.clone().text());const job=await active.json();
+      assert.equal((await call(base,'/api/license','DELETE')).status,200);
+      assert.equal((await call(base,`/api/lyrics/export/${job.id}/frame?task=A`,'POST',frame,true)).status,403);
+      assert.equal((await call(base,`/api/lyrics/export/${job.id}/cancel`,'POST',{})).status,200);
+      assert.equal((await call(base,'/api/license','POST',{license:make(cutoff)})).status,200);
     });
     const same=createLicensePolicy({required:true,file:licence,testKeys:keys,testReleaseDate:cutoff});await same.ready;assert.equal(same.status().pro,true,'covered version remains Pro after update period');
     const newer=createLicensePolicy({required:true,file:licence,testKeys:keys,testReleaseDate:'2026-12-17'});await newer.ready;assert.equal(newer.status().pro,false);assert.equal(newer.status().result.grund,'updates-abgelaufen');
