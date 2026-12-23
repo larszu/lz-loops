@@ -1393,9 +1393,10 @@ async function loadCodecs() {
   for (const b of boxes) {
     const ok = !codecInfo || codecInfo[b.value]?.available;
     b.disabled = !ok; b.closest('label').classList.toggle('aus', !ok);
-    b.closest('label').title = ok ? '' : 'Das ffmpeg dieser App kann dieses Format nicht schreiben';
+    b.closest('label').title = ok ? (codecInfo?.[b.value]?.external ? 'Lokal installiertes ffmpeg' : '') : (codecInfo?.[b.value]?.hint || 'Das ffmpeg dieser App kann dieses Format nicht schreiben');
     if (!ok) b.checked = false;
   }
+  if (codecInfo?.h264_preview?.hint) $('#exMsg').textContent = codecInfo.h264_preview.hint;
   if (!boxes.some((b) => b.checked)) { const first = boxes.find((b) => !b.disabled); if (first) first.checked = true; }
 }
 $('#bExport').onclick = async () => {
@@ -1537,7 +1538,7 @@ $('#bSys').onclick = async () => {
     const c = r.codecs || {};
     out.innerHTML = '<table>' +
       rowh(r.ffmpeg, 'ffmpeg', r.ffmpeg ? 'vorhanden' : null, 'Die App bringt ffmpeg mit; im Browserbetrieb: <code>brew install ffmpeg</code>') +
-      Object.entries(c).map(([, v]) => rowh(v.available, v.label, v.available ? 'ja' : 'nein', v.label.startsWith('HAP') ? 'ffmpeg ohne HAP (snappy) – ProRes 4444 und PNG gehen trotzdem' : '')).join('') +
+      Object.entries(c).map(([, v]) => rowh(v.available, v.label, v.available ? (v.external ? 'lokal installiertes ffmpeg' : 'ja') : 'nein', v.hint ? esc(v.hint) : v.label.startsWith('HAP') ? 'ffmpeg ohne HAP (snappy) – ProRes 4444 und PNG gehen trotzdem' : '')).join('') +
       rowh(r.speech, 'Whisper · Audio-Timing', r.speech ? 'bereit' : null, 'whisper-cli und GGML-Modell unter ~/.cache/whisper-cpp einrichten') +
       rowh(!!r.yt_dlp, 'yt-dlp (YouTube)', r.yt_dlp, "<code>brew install yt-dlp</code> oder <code>pip install -U 'yt-dlp[default]'</code>") +
       rowh(!!r.deno, 'Deno (YouTube-JavaScript)', r.deno, 'für YouTube nötig: <code>brew install deno</code>') +

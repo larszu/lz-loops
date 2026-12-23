@@ -22,7 +22,7 @@ function afterPack(ctx) {
   const mcp = path.join(res, 'lz-mcp');
   mkdirSync(mcp, {recursive:true});
   writeFileSync(path.join(mcp, 'package.json'), JSON.stringify({type:'module'}));
-  for (const f of ['mcp/server.mjs','electron/lyrics.cjs','electron/speech.cjs','electron/images.cjs',
+  for (const f of ['mcp/server.mjs','electron/lyrics.cjs','electron/h264.cjs','electron/speech.cjs','electron/images.cjs',
       'web/song.mjs','web/timing.mjs','web/lyrics-core.mjs','web/state.js','web/looks.js','web/displaycam.js',
       'node_modules/@modelcontextprotocol/core','node_modules/@modelcontextprotocol/server','node_modules/zod']) {
     cpSync(path.join(__dirname,f),path.join(mcp,f),{recursive:true});
@@ -49,6 +49,7 @@ const basis = {
   npmRebuild: false,
   afterPack,
   mac: {
+    icon: 'build/icon.icns',
     extraResources: resources('mac'),
     extendInfo: { NSMicrophoneUsageDescription: 'LZ Loops verwendet das gewählte Mikrofon für lokale Live-Untertitel.' },
     category: 'public.app-category.video',
@@ -59,14 +60,14 @@ const basis = {
   },
   // Architektur immer im Namen, auch für Intel (Standard ließe sie bei x64 weg)
   dmg: { artifactName: '${productName}-${version}-${arch}.${ext}' },
-  win: { target: [{ target: 'nsis', arch: ['x64'] }], extraResources: resources('win') },
-  // Lizenzfenster des Windows-Installers: gemeinsamer EULA-ENTWURF (Fassung 0.1 aus lz-lizenz, nicht final),
+  win: { icon: 'build/icon.ico', target: [{ target: 'nsis', arch: ['x64'] }], extraResources: resources('win') },
+  // Lizenzfenster des Windows-Installers: gemeinsamer EULA-ENTWURF (Fassung 0.2 aus lz-lizenz, nicht final),
   // UTF-8 mit BOM, damit NSIS die Umlaute richtig zeigt. macOS-DMG und AppImage haben kein Lizenzfenster.
   // Ohne Adminrechte für den angemeldeten Nutzer (%LOCALAPPDATA%\Programs), Verknüpfungen auf dem
   // Desktop und im Startmenü; die Deinstallation entfernt beides.
   nsis: { license: 'build/LICENSE-ENTWURF.txt', oneClick: false, allowToChangeInstallationDirectory: true, perMachine: false,
     createDesktopShortcut: 'always', createStartMenuShortcut: true, shortcutName: 'LZ Loops', runAfterFinish: true },
-  linux: { extraResources: resources('linux'), target: [{ target: 'AppImage' }], category: 'AudioVideo', maintainer: 'Lars Zumpe' },
+  linux: { icon: 'build/icon.png', extraResources: resources('linux'), target: [{ target: 'AppImage' }], category: 'AudioVideo', maintainer: 'Lars Zumpe' },
   publish: [{ provider: 'github', owner: 'larszu', repo: 'lz-loops', releaseType: 'release' }],
 };
 

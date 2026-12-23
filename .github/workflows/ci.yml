@@ -15,3 +15,7 @@ jobs:
       - run: npm ci
       - run: npx playwright install --with-deps chromium
       - run: npm test
+      - name: LGPL-FFmpeg herunterladen (exaktes Linux-Paket)
+        run: node scripts/ffmpeg-fetch.mjs linux-x64
+      - name: Reale MP4-Ausgabe mit lokalem CPU-Fallback und übrigen Formaten
+        run: node scripts/check-h264-export.mjs vendor/ffmpeg/linux-x64/ffmpeg "$(command -v ffmpeg)" "$(command -v ffprobe)"

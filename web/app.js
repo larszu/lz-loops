@@ -464,6 +464,8 @@ async function refreshServer() {
     l.className = !c.available ? 'aus' : frei ? '' : 'pro-gesperrt';
     const zusatz = !c.available ? ' <small>– dieses ffmpeg kann es nicht schreiben</small>' : frei ? '' : ' <small>– mit Pro</small>';
     l.innerHTML = `<input type="checkbox" value="${key}" ${ok ? '' : 'disabled'} ${ok && chosen.includes(key) ? 'checked' : ''}> ${c.label}${zusatz}`;
+    if (c.hint) { const note = l.querySelector('small'); if (note) note.textContent = '– ' + c.hint; }
+    if (c.external) { const note = document.createElement('small'); note.textContent = ' – lokal installiertes ffmpeg'; l.append(note); }
     l.querySelector('input').onchange = () => {
       localStorage.setItem('lz-loops-codecs', JSON.stringify(selectedCodecs()));
       updateExportInfo();
@@ -661,7 +663,8 @@ function zeigeLizenz(meldungText, art) {
 }
 async function lizenzEinspielen(inhalt) {
   const ergebnis = await Lizenz.einspielen(inhalt);
-  if (ergebnis.gueltig) {
+  if (ergebnis.behalten) zeigeLizenz(`Diese Lizenzdatei ist älter als deine eingespielte. Die neuere (Updates bis ${ergebnis.lizenz.updatesBis}) bleibt.`, 'warn');
+  else if (ergebnis.gueltig) {
     zeigeLizenz();
     $('#lizenz-dialog').close();
     toast(Lizenz.pro() ? 'LZ Loops Pro ist freigeschaltet' : Lizenz.text(ergebnis));

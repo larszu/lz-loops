@@ -1,6 +1,6 @@
 // Free/Pro für LZ Loops. Die Prüfung läuft offline über die signierte Lizenzdatei (lz-lizenz,
 // Vendor-Kopie in web/lizenz). Ohne Lizenz ist alles Freie unbegrenzt nutzbar.
-import { pruefeLizenz, setzeLizenz, istPro, darf, lizenzZustand, meldung } from './lizenz/index.js';
+import { pruefeLizenz, setzeLizenz, istPro, darf, lizenzpflicht, lizenzZustand, meldung } from './lizenz/index.js';
 
 export const PRODUKT = 'lz-loops';
 export const KAUFEN = 'https://lizenz.zumpelars.de/kaufen/lz-loops';
@@ -19,13 +19,13 @@ export const TESTSCHLUESSEL = Object.freeze({ 'test-1': 'aBPtOveDiiI5u7i9dyZpcYD
 
 const SPEICHER = 'lz-loops-lizenz';
 
-// Bestandsschutz: Diese Funktionen führt der Katalog als Pro, LZ Loops 0.2.0 hat sie aber frei ausgeliefert.
-// Sie bleiben frei, bis Lars die Free/Pro-Grenze freigibt. Zum Sperren den Eintrag hier löschen – sonst nichts.
-// Die übrigen Pro-Funktionen des Katalogs (alle Looks, Mitsingtexte, LTC, Key/Fill, DeckLink, Videowand, MCP,
-// ohne Wasserzeichen) fragt die App noch nicht ab; sie sind ohnehin frei.
-export const NOCH_FREI = new Set(['export-prores', 'export-hap', 'export-dxv', 'aufloesung-4k-plus']);
+// Ob Pro-Funktionen ohne Lizenz gesperrt sind, entscheidet allein der Schalter `lizenzpflicht` im Katalog
+// (web/lizenz/produkte.json, Quelle lz-lizenz/katalog). Bis zum Shop-Start steht er auf false: alles ist frei.
+// Einschalten: lz-lizenz/docs/lizenzpflicht.md. Der Schalter wirkt nur dort, wo die App fragt, und das sind die
+// Funktionen in PRO_TEXTE. Die übrigen Pro-Funktionen des Katalogs (alle Looks, Mitsingtexte, LTC, Key/Fill,
+// DeckLink, Videowand, MCP, ohne Wasserzeichen) fragt noch keine Stelle ab (Issue #11).
 
-/** Pro-Funktionen, die diese Version wirklich sperrt, mit Text für den Lizenzdialog. */
+/** Pro-Funktionen, die diese Version bei aktiver Lizenzpflicht sperrt, mit Text für den Lizenzdialog. */
 export const PRO_TEXTE = Object.freeze({
   'export-prores': 'Export als ProRes',
   'export-hap': 'Export als HAP',
@@ -34,14 +34,13 @@ export const PRO_TEXTE = Object.freeze({
 });
 
 /** Darf LZ Loops die Funktion jetzt nutzen? Funktionsnamen aus lz-lizenz/katalog/produkte.json, Tippfehler werfen. */
-export function darfFunktion(funktion, frei = NOCH_FREI) {
-  const erlaubt = darf(PRODUKT, funktion); // prüft auch den Namen
-  return erlaubt || frei.has(funktion);
+export function darfFunktion(funktion) {
+  return darf(PRODUKT, funktion);
 }
 
-/** Texte der Funktionen, die erst Pro freischaltet (leer, solange alles unter Bestandsschutz steht). */
-export function proVorteile(frei = NOCH_FREI) {
-  return Object.entries(PRO_TEXTE).filter(([f]) => !frei.has(f)).map(([, t]) => t);
+/** Texte der Funktionen, die erst Pro freischaltet (leer, solange die Lizenzpflicht aus ist). */
+export function proVorteile() {
+  return lizenzpflicht(PRODUKT) ? Object.values(PRO_TEXTE) : [];
 }
 
 /** Codec im Exportdialog → Funktion im Katalog. */
@@ -53,15 +52,15 @@ export const CODEC_FUNKTION = Object.freeze({
   dxv: 'export-dxv',
 });
 
-export function codecErlaubt(codec, frei = NOCH_FREI) {
+export function codecErlaubt(codec) {
   const f = CODEC_FUNKTION[codec];
-  return f ? darfFunktion(f, frei) : false;
+  return f ? darfFunktion(f) : false;
 }
 
-/** Free schreibt bis 1920 × 1080 (auch hochkant), Pro jede Größe. */
-export function groesseErlaubt(breite, hoehe, frei = NOCH_FREI) {
+/** Bei aktiver Lizenzpflicht schreibt Free bis 1920 × 1080 (auch hochkant), Pro jede Größe. */
+export function groesseErlaubt(breite, hoehe) {
   const lang = Math.max(breite, hoehe), kurz = Math.min(breite, hoehe);
-  return (lang <= 1920 && kurz <= 1080) || darfFunktion('aufloesung-4k-plus', frei);
+  return (lang <= 1920 && kurz <= 1080) || darfFunktion('aufloesung-4k-plus');
 }
 
 export const pro = () => istPro(PRODUKT);
@@ -81,10 +80,19 @@ export async function ladeGespeicherte({ speicher = globalThis.localStorage, sch
   return ergebnis;
 }
 
-/** Neue Lizenz einspielen. Gespeichert wird nur, was zu LZ Loops gehört und echt signiert ist. */
+/**
+ * Neue Lizenz einspielen. Gespeichert wird nur, was zu LZ Loops gehört und echt signiert ist. Nach einer Verlängerung hat
+ * man zwei Dateien: Die ältere ersetzt die neuere nicht; dann kommt das Ergebnis der neueren mit `behalten: true` zurück.
+ */
 export async function einspielen(inhalt, { speicher = globalThis.localStorage, schluessel = SCHLUESSEL } = {}) {
   const ergebnis = await pruefe(String(inhalt).trim(), schluessel);
   if (ergebnis.gueltig || ergebnis.grund === 'updates-abgelaufen') {
+    const da = speicher?.getItem(SPEICHER);
+    const bisher = da ? await pruefe(da, schluessel) : undefined;
+    if ((bisher?.gueltig || bisher?.grund === 'updates-abgelaufen') && bisher.lizenz.updatesBis > ergebnis.lizenz.updatesBis) {
+      setzeLizenz(PRODUKT, bisher);
+      return { ...bisher, behalten: true };
+    }
     speicher?.setItem(SPEICHER, String(inhalt).trim());
     setzeLizenz(PRODUKT, ergebnis);
   }

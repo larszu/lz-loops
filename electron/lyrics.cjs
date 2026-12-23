@@ -2,7 +2,7 @@
 // Der Browser setzt jedes Bild selbst zusammen (Text, Hintergründe, Loops) und schickt rohe RGBA-Pixel;
 // gleiche Bilder hintereinander kommen nur einmal (repeat). Dieser Teil reicht sie an ffmpeg weiter.
 'use strict';
-const { pickH264, encodeArgs } = require('./h264.cjs');
+const { resolveH264, encodeArgs, MISSING } = require('./h264.cjs');
 const fs = require('node:fs');
 const speech = require('./speech.cjs');
 const os = require('node:os');
@@ -242,9 +242,12 @@ function zipFolder(folder, zipPath) {
 }
 
 // ------------------------------------------------------------------ Handler
-function createLyrics({ dataDir = process.env.LZ_LOOPS_LYRICS_DATA || defaultDataDir(), templatesDir = path.join(__dirname, '..', 'vorlagen'), ffmpeg = 'ffmpeg', getEncoders, reveal } = {}) {
-  const encoderOf = (spec) => (spec.encoder === 'h264' ? pickH264(ffmpeg, getEncoders()) : spec.encoder);
-  const canWrite = (spec) => { const e = encoderOf(spec); return Boolean(e) && getEncoders().has(e); };
+function createLyrics({ dataDir = process.env.LZ_LOOPS_LYRICS_DATA || defaultDataDir(), templatesDir = path.join(__dirname, '..', 'vorlagen'), ffmpeg = 'ffmpeg', getEncoders, h264FallbackPaths, reveal } = {}) {
+  let h264Selection;
+  const h264 = () => h264Selection === undefined ? (h264Selection = resolveH264(ffmpeg, getEncoders(), h264FallbackPaths)) : h264Selection;
+  const encoderOf = (spec) => spec.encoder === 'h264' ? h264()?.encoder || null : spec.encoder;
+  const canWrite = (spec) => spec.encoder === 'h264' ? Boolean(h264()) : getEncoders().has(spec.encoder);
+  const ffmpegOf = (spec) => spec.encoder === 'h264' ? h264().ffmpeg : ffmpeg;
   const DIRS = { export: path.join(dataDir, 'Exporte'), projects: path.join(dataDir, 'Projekte'), media: path.join(dataDir, 'Medien') };
   const work = fs.mkdtempSync(path.join(os.tmpdir(), 'lz-lyrics-'));
   const ensure = () => { for (const d of Object.values(DIRS)) fs.mkdirSync(d, { recursive: true }); };
@@ -355,7 +358,7 @@ function createLyrics({ dataDir = process.env.LZ_LOOPS_LYRICS_DATA || defaultDat
     if (!tasks.length && !spec.clips) throw new UserError('Kein Format gewählt');
     if (new Set(tasks.map((t) => t.key)).size !== tasks.length) throw new UserError('Ausgaben mit gleichem Namen');
     const missing = [...new Set(tasks.flatMap((t) => t.codecs))].filter((c) => !canWrite(LCODECS[c])).map((c) => LCODECS[c].label);
-    if (missing.length) throw new UserError(`ffmpeg kann nicht schreiben: ${missing.join(', ')}`);
+    if (missing.length) throw new UserError(`ffmpeg kann nicht schreiben: ${missing.join(', ')}${tasks.some(t => t.codecs.includes('h264_preview')) && !h264() ? '. ' + MISSING : ''}`);
     ensure();
     const name = safe(P.name, 'lyrics');
     const d = new Date(), p2 = (x) => String(x).padStart(2, '0');
@@ -398,7 +401,7 @@ function createLyrics({ dataDir = process.env.LZ_LOOPS_LYRICS_DATA || defaultDat
       if (useAudio) args.push('-c:a', 'aac', '-b:a', '192k', '-af', 'apad', '-shortest');
       if (c === 'png_seq') { fs.mkdirSync(base, { recursive: true }); out = base; args.push('-f', 'image2', path.join(base, 'frame_%06d.png')); }
       else { out = base + spec.ext; args.push(...COLOR_TAGS, '-timecode', startTc, out); }
-      const proc = spawn(ffmpeg, args, { stdio: ['pipe', 'ignore', 'pipe'], windowsHide: true });
+      const proc = spawn(ffmpegOf(spec), args, { stdio: ['pipe', 'ignore', 'pipe'], windowsHide: true });
       const p = { codec: c, out, proc, err: '', exit: null };
       proc.stderr.on('data', (d) => { p.err = (p.err + d).slice(-2000); });
       p.done = new Promise((res) => proc.on('close', (code) => { p.exit = code; res(code); }));
@@ -508,7 +511,7 @@ function createLyrics({ dataDir = process.env.LZ_LOOPS_LYRICS_DATA || defaultDat
     const y = ytdlp();
     return {
       ffmpeg: enc.size > 0,
-      codecs: Object.fromEntries(Object.entries(LCODECS).map(([k, c]) => [k, { label: c.label, available: canWrite(c), encoder: encoderOf(c) }])),
+      codecs: Object.fromEntries(Object.entries(LCODECS).map(([k, c]) => [k, { label: c.label, available: canWrite(c), encoder: encoderOf(c), ...(c.encoder === 'h264' ? { external: h264()?.external || false, hint: h264() ? '' : MISSING } : {}) }])),
       yt_dlp: y ? ytVersion(y) : null,
       deno: which('deno') && version(which('deno')),
       tesseract: which('tesseract') && version(which('tesseract')),

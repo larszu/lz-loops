@@ -2,7 +2,11 @@
 import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { generateKeyPairSync, sign } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import * as L from '../web/lizenz-app.js';
+import { lizenzpflicht, setzeLizenzpflicht } from '../web/lizenz/index.js';
+
+const KATALOG = JSON.parse(readFileSync(new URL('../web/lizenz/produkte.json', import.meta.url), 'utf8')).produkte['lz-loops'];
 
 const { privateKey, publicKey } = generateKeyPairSync('ed25519');
 const roh = publicKey.export({ format: 'jwk' }).x; // base64url der 32 Rohbytes
@@ -19,11 +23,21 @@ function speicher() {
 }
 
 let s;
-beforeEach(() => { s = speicher(); L.entfernen({ speicher: s }); });
+beforeEach(() => { s = speicher(); L.entfernen({ speicher: s }); setzeLizenzpflicht('lz-loops', undefined); });
 
-const GESPERRT = new Set(); // so sähe es ohne Bestandsschutz aus
+const pflichtAn = () => setzeLizenzpflicht('lz-loops', true); // so läuft es ab Shop-Start
 
-test('ohne Lizenz: Free läuft – alles aus 0.2.0 bleibt frei (Bestandsschutz)', async () => {
+test('Lizenzpflicht ist bis zum Shop-Start aus: jede Funktion des Katalogs ist ohne Lizenz frei', () => {
+  assert.equal(KATALOG.lizenzpflicht, false);
+  assert.equal(lizenzpflicht('lz-loops'), false);
+  for (const f of [...KATALOG.free, ...KATALOG.pro]) assert.equal(L.darfFunktion(f), true, f);
+});
+
+test('Produktivschlüssel lz-2027-a ist unverändert', () => {
+  assert.deepEqual({ ...L.SCHLUESSEL }, { 'lz-2027-a': 'R7DmFM5Mk8BGR122ojwtThgmByfG37DRC8eBxLU3vTQ' });
+});
+
+test('ohne Lizenz: Free läuft – alles aus 0.2.0 bleibt frei', async () => {
   assert.equal(await L.ladeGespeicherte({ speicher: s, schluessel: SCHLUESSEL }), undefined);
   assert.equal(L.pro(), false);
   for (const c of ['h264', 'prores', 'hap', 'hap_q', 'dxv']) assert.equal(L.codecErlaubt(c), true, c);
@@ -34,29 +48,48 @@ test('ohne Lizenz: Free läuft – alles aus 0.2.0 bleibt frei (Bestandsschutz)'
   assert.match(L.text(), /^Free/);
 });
 
-test('Gate ohne Bestandsschutz: Free – H.264 und 1080p ja, ProRes/HAP/DXV und 4K nein', () => {
-  assert.equal(L.codecErlaubt('h264', GESPERRT), true);
-  for (const c of ['prores', 'hap', 'hap_q', 'dxv']) assert.equal(L.codecErlaubt(c, GESPERRT), false, c);
-  assert.equal(L.groesseErlaubt(1920, 1080, GESPERRT), true);
-  assert.equal(L.groesseErlaubt(1080, 1920, GESPERRT), true);
-  assert.equal(L.groesseErlaubt(3840, 2160, GESPERRT), false);
-  assert.equal(L.groesseErlaubt(2000, 200, GESPERRT), false);
-  assert.equal(L.proVorteile(GESPERRT).length, 4);
+test('Lizenzpflicht an: genau die Pro-Funktionen des Katalogs sind gesperrt, eine gültige Lizenz schaltet sie frei', async () => {
+  pflichtAn();
+  const alle = [...KATALOG.free, ...KATALOG.pro];
+  const zu = () => alle.filter((f) => !L.darfFunktion(f));
+  assert.equal(KATALOG.pro.length, 12);
+  assert.deepEqual(zu(), KATALOG.pro);
+  // Abgelaufene Updates schalten nichts frei
+  await L.einspielen(lizenz({ produkt: 'lz-loops', ausgestellt: '2025-01-01', updatesBis: '2026-01-01' }), { speicher: s, schluessel: SCHLUESSEL });
+  assert.deepEqual(zu(), KATALOG.pro);
+  await L.einspielen(lizenz({ produkt: 'lz-loops', updatesBis: '2027-12-01' }), { speicher: s, schluessel: SCHLUESSEL });
+  assert.deepEqual(zu(), []);
+  L.entfernen({ speicher: s });
+  assert.deepEqual(zu(), KATALOG.pro);
 });
 
-test('Funktionsnamen kommen aus dem Katalog: Tippfehler werfen, Bestandsschutz nennt nur Pro-Funktionen', () => {
+test('Lizenzpflicht an: Free – H.264 und 1080p ja, ProRes/HAP/DXV und 4K nein', () => {
+  pflichtAn();
+  assert.equal(L.codecErlaubt('h264'), true);
+  for (const c of ['prores', 'hap', 'hap_q', 'dxv']) assert.equal(L.codecErlaubt(c), false, c);
+  assert.equal(L.groesseErlaubt(1920, 1080), true);
+  assert.equal(L.groesseErlaubt(1080, 1920), true);
+  assert.equal(L.groesseErlaubt(3840, 2160), false);
+  assert.equal(L.groesseErlaubt(2000, 200), false);
+  assert.equal(L.proVorteile().length, 4);
+});
+
+test('Funktionsnamen kommen aus dem Katalog: Tippfehler werfen, der Dialog nennt nur Pro-Funktionen', () => {
   assert.throws(() => L.darfFunktion('export-prorez'));
-  for (const f of L.NOCH_FREI) assert.equal(L.darfFunktion(f, GESPERRT), false, `${f} ist laut Katalog Pro`);
-  for (const f of Object.keys(L.PRO_TEXTE)) assert.doesNotThrow(() => L.darfFunktion(f));
+  pflichtAn();
+  assert.throws(() => L.darfFunktion('export-prorez'));
+  for (const f of Object.keys(L.PRO_TEXTE)) assert.equal(L.darfFunktion(f), false, `${f} ist laut Katalog Pro`);
 });
 
 test('gültige Lizenz schaltet Pro frei und wird gespeichert', async () => {
+  pflichtAn();
+  assert.equal(L.codecErlaubt('prores'), false);
   const text = lizenz({ produkt: 'lz-loops', updatesBis: '2027-12-01' });
   const e = await L.einspielen(text, { speicher: s, schluessel: SCHLUESSEL });
   assert.equal(e.gueltig, true);
   assert.equal(L.pro(), true);
-  assert.equal(L.codecErlaubt('prores', GESPERRT), true);
-  assert.equal(L.groesseErlaubt(7680, 2160, GESPERRT), true);
+  assert.equal(L.codecErlaubt('prores'), true);
+  assert.equal(L.groesseErlaubt(7680, 2160), true);
   assert.equal(s.getItem('lz-loops-lizenz'), text);
   assert.match(L.text(), /Pro ist aktiv/);
   // Neustart: aus dem Speicher wieder Pro
@@ -83,6 +116,29 @@ test('Updates abgelaufen vor diesem Release: läuft Free, Hinweis auf Verlänger
   assert.equal(e.grund, 'updates-abgelaufen');
   assert.equal(L.pro(), false);
   assert.ok(s.getItem('lz-loops-lizenz'), 'bleibt gespeichert für den Verlängerungshinweis');
+});
+
+test('eine ältere Lizenzdatei ersetzt keine neuere: Pro bleibt, auch nach dem Neustart', async () => {
+  pflichtAn();
+  const opt = { speicher: s, schluessel: SCHLUESSEL };
+  const neu = lizenz({ produkt: 'lz-loops', updatesBis: '2028-12-01' });
+  await L.einspielen(neu, opt);
+  for (const updatesBis of ['2026-01-01', '2027-12-01']) { // abgelaufen; noch gültig, aber kürzer
+    const e = await L.einspielen(lizenz({ produkt: 'lz-loops', ausgestellt: '2025-01-01', updatesBis }), opt);
+    assert.equal(e.lizenz.updatesBis, '2028-12-01', updatesBis);
+    assert.equal(e.behalten, true);
+    assert.equal(L.pro(), true);
+    assert.equal(s.getItem('lz-loops-lizenz'), neu);
+  }
+  await L.ladeGespeicherte(opt);
+  assert.equal(L.pro(), true);
+  // Die Verlängerung ersetzt die alte weiterhin, und eine unlesbare gespeicherte steht nichts im Weg.
+  const laenger = lizenz({ produkt: 'lz-loops', updatesBis: '2029-12-01' });
+  assert.equal((await L.einspielen(laenger, opt)).behalten, undefined);
+  assert.equal(s.getItem('lz-loops-lizenz'), laenger);
+  s.setItem('lz-loops-lizenz', 'kaputt');
+  assert.equal((await L.einspielen(neu, opt)).gueltig, true);
+  assert.equal(s.getItem('lz-loops-lizenz'), neu);
 });
 
 test('abgelehnt und nicht gespeichert: anderes Produkt, Fälschung, fremder Schlüssel, Unsinn', async () => {

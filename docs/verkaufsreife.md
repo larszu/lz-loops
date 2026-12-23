@@ -17,7 +17,7 @@ Technischer Stand für den Verkauf von LZ Loops. Bedienung: [Handbuch](handbuch/
 
 Bewertung der ausgelieferten Teile:
 
-- **ffmpeg (LGPL-3.0-or-later, statisch, ohne x264/x265)**: seit 0.2.2 der LGPL-Bau aus lz-scopes (`LZS_FFMPEG_LICENSE=lgpl`). Er läuft als eigenes Programm (`resources/ffmpeg/ffmpeg[.exe]`), wird per Prozess aufgerufen und nicht gelinkt und lässt sich durch einen eigenen Bau ersetzen. H.264 kommt vom System (VideoToolbox, Media Foundation, NVENC, AMF), nicht aus x264. Pflichten: Lizenztexte (erfüllt), Quellarchive samt Bauskript an jeder Release (`release.yml`, Job `sources`). `scripts/ffmpeg-fetch.mjs` lehnt Bauten mit `--enable-gpl`, `--enable-nonfree`, x264 oder x265 ab.
+- **ffmpeg (LGPL-3.0-or-later, statisch, ohne x264/x265)**: seit 0.2.2 der LGPL-Bau aus lz-scopes (`LZS_FFMPEG_LICENSE=lgpl`). Er läuft als eigenes Programm (`resources/ffmpeg/ffmpeg[.exe]`), wird per Prozess aufgerufen und nicht gelinkt und lässt sich durch einen eigenen Bau ersetzen. H.264 kommt aus dem mitgelieferten System-Encoder (VideoToolbox, Media Foundation, NVENC, AMF), sofern ein Probe-Encode funktioniert. Andernfalls kann der Nutzer ein kompatibles FFmpeg auf seinem Rechner separat installieren, z. B. mit CPU-H.264. Dieses externe Programm wird nicht mitgeliefert oder automatisch installiert. Ohne lauffähigen Encoder erklärt die Oberfläche die nötige Einrichtung; ein eigenständiges H.264-Paket für Rechner ohne Hardwareencoder ist damit noch nicht sichergestellt. Pflichten: Lizenztexte (erfüllt), Quellarchive samt Bauskript an jeder Release (`release.yml`, Job `sources`). `scripts/ffmpeg-fetch.mjs` lehnt Bauten mit `--enable-gpl`, `--enable-nonfree`, x264 oder x265 ab.
 - **DeckLink-SDK-Header (nur macOS)**: Blackmagic stellt die Include-Dateien und `DeckLinkAPIDispatch.cpp` unter eine freie Lizenz (Weitergabe und Bearbeitung erlaubt, Hinweis in Quelltextkopien); `bin/lz-deck-out` ist übersetzter Objektcode, der Hinweis liegt trotzdem bei. Der Treiber Blackmagic Desktop Video ist nicht im Paket; der Nutzer installiert ihn selbst. Die Header kommen als geprüfte Kopie aus obsproject/obs-studio (`scripts/decklink-sdk.json`, Git-Blob-Hashes).
 - **npm**: `@modelcontextprotocol/server` und `@modelcontextprotocol/core` (Apache-2.0, ohne NOTICE-Datei), `zod` (MIT).
 - **Schriften**: OFL 1.1 erlaubt das Einbetten in Software mit Lizenztext (erfüllt).
@@ -40,7 +40,7 @@ Designs und Lizenz liegen im `localStorage` des Studios, gebunden an den Ursprun
 
 | Paket | Lizenzfenster | Inhalt |
 |---|---|---|
-| Windows (NSIS, `oneClick: false`) | ja | `build/LICENSE-ENTWURF.txt`: gemeinsamer EULA-ENTWURF (Lizenzbedingungen Fassung 0.1 aus larszu/lz-lizenz, Prüfstand Rechtsentwurf Fassung 002), deutsch und englisch, als Entwurf gekennzeichnet; UTF-8 mit BOM für NSIS |
+| Windows (NSIS, `oneClick: false`) | ja | `build/LICENSE-ENTWURF.txt`: gemeinsamer EULA-ENTWURF (Lizenzbedingungen Fassung 0.2 vom 22.12.2026 aus larszu/lz-lizenz, `rechtstexte/`), deutsch und englisch, als Entwurf gekennzeichnet; UTF-8 mit BOM für NSIS |
 | macOS (DMG, ZIP) | nein | DMG ohne `license` |
 | Linux (AppImage) | nein | AppImage hat kein Lizenzfenster |
 
