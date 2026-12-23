@@ -27,16 +27,20 @@ jobs:
         include:
           - os: ubuntu-24.04
             target: linux-x64
-            flags: --linux --x64
+            flags: --linux AppImage --x64
+            platform: linux
           - os: windows-latest
             target: win32-x64
-            flags: --win --x64
+            flags: --win nsis --x64
+            platform: win
           - os: macos-15
             target: darwin-arm64
-            flags: --mac --arm64
+            flags: --mac dmg zip --arm64
+            platform: mac-arm64
           - os: macos-15-intel
             target: darwin-x64
-            flags: --mac --x64
+            flags: --mac dmg zip --x64
+            platform: mac-x64
     runs-on: ${{ matrix.os }}
     timeout-minutes: 25
     env:
@@ -82,7 +86,9 @@ jobs:
       - run: node scripts/lizenz-schluessel.mjs
       - run: node scripts/ffmpeg-fetch.mjs ${{ matrix.target }}
       - run: node scripts/notices.mjs
-      - name: Build unpublished application bundle for native architecture
-        run: npx electron-builder --config electron-builder.cjs ${{ matrix.flags }} --dir --publish never
+      - name: Build unpublished native application and installer
+        run: npx electron-builder --config electron-builder.cjs ${{ matrix.flags }} --publish never
+      - name: Verify native installer file and metadata without publishing
+        run: node scripts/verify-release.mjs --platform release ${{ matrix.platform }}
       - name: Real H.264, audio and codec exports from packed app.asar and Resources FFmpeg
         run: node scripts/check-h264-package.mjs release
