@@ -27,19 +27,19 @@ jobs:
         include:
           - os: ubuntu-24.04
             target: linux-x64
-            flags: --linux --x64
+            flags: --linux AppImage --x64
             platform: linux
           - os: windows-latest
             target: win32-x64
-            flags: --win --x64
+            flags: --win nsis --x64
             platform: win
           - os: macos-15
             target: darwin-arm64
-            flags: --mac --arm64
+            flags: --mac dmg zip --arm64
             platform: mac-arm64
           - os: macos-15-intel
             target: darwin-x64
-            flags: --mac --x64
+            flags: --mac dmg zip --x64
             platform: mac-x64
     runs-on: ${{ matrix.os }}
     timeout-minutes: 25
