@@ -194,7 +194,7 @@ npm start           # Desktop-App aus dem Quelltext
 npm run dist:mac    # bzw. dist:win, dist:linux → release/
 ```
 
-Eine neue Version in `scripts/release-version.txt` auf main oder ein Tag `vX.Y.Z` baut über `.github/workflows/release.yml` die beiden dmg (arm64, x64), die exe und das AppImage und hängt sie zusammen mit den ffmpeg-Quellen an die Release. Signiert und notarisiert wird, sobald die Secrets gesetzt sind (`scripts/signierung.cjs`); ohne sie bleibt der Mac-Build ad hoc signiert und der Windows-Installer unsigniert.
+Eine neue Version in `scripts/release-version.txt` auf main oder ein Tag `vX.Y.Z` baut über `.github/workflows/release.yml` die beiden dmg (arm64, x64), die exe und das AppImage und hängt sie zusammen mit den ffmpeg-Quellen an die Release. Öffentliche macOS-Releases benötigen Developer-ID-Signierung und Apple-Notarisierung; die Pipeline prüft beide Mac-Architekturen und die Update-Metadaten vor der Veröffentlichung. Lokale Entwicklungsbauten bleiben ohne Secrets ad hoc signiert; Windows-Releases werden unsigniert gebaut.
 
 Fremdbestandteile und ihre Lizenzen: [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 

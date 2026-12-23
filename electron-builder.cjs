@@ -50,6 +50,7 @@ const basis = {
   afterPack,
   mac: {
     icon: 'build/icon.icns',
+    artifactName: 'LZ.Loops-${version}-${arch}-mac.${ext}',
     extraResources: resources('mac'),
     extendInfo: { NSMicrophoneUsageDescription: 'LZ Loops verwendet das gewählte Mikrofon für lokale Live-Untertitel.' },
     category: 'public.app-category.video',
@@ -59,15 +60,15 @@ const basis = {
     gatekeeperAssess: false,
   },
   // Architektur immer im Namen, auch für Intel (Standard ließe sie bei x64 weg)
-  dmg: { artifactName: '${productName}-${version}-${arch}.${ext}' },
+  dmg: { artifactName: 'LZ.Loops-${version}-${arch}.${ext}' },
   win: { icon: 'build/icon.ico', target: [{ target: 'nsis', arch: ['x64'] }], extraResources: resources('win') },
   // Lizenzfenster des Windows-Installers: gemeinsamer EULA-ENTWURF (Fassung 0.2 aus lz-lizenz, nicht final),
   // UTF-8 mit BOM, damit NSIS die Umlaute richtig zeigt. macOS-DMG und AppImage haben kein Lizenzfenster.
   // Ohne Adminrechte für den angemeldeten Nutzer (%LOCALAPPDATA%\Programs), Verknüpfungen auf dem
   // Desktop und im Startmenü; die Deinstallation entfernt beides.
-  nsis: { license: 'build/LICENSE-ENTWURF.txt', oneClick: false, allowToChangeInstallationDirectory: true, perMachine: false,
+  nsis: { artifactName: 'LZ.Loops.Setup.${version}.${ext}', license: 'build/LICENSE-ENTWURF.txt', oneClick: false, allowToChangeInstallationDirectory: true, perMachine: false,
     createDesktopShortcut: 'always', createStartMenuShortcut: true, shortcutName: 'LZ Loops', runAfterFinish: true },
-  linux: { icon: 'build/icon.png', extraResources: resources('linux'), target: [{ target: 'AppImage' }], category: 'AudioVideo', maintainer: 'Lars Zumpe' },
+  linux: { artifactName: 'LZ.Loops-${version}.${ext}', icon: 'build/icon.png', extraResources: resources('linux'), target: [{ target: 'AppImage' }], category: 'AudioVideo', maintainer: 'Lars Zumpe' },
   publish: [{ provider: 'github', owner: 'larszu', repo: 'lz-loops', releaseType: 'release' }],
 };
 
