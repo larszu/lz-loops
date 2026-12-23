@@ -30,7 +30,7 @@ function verify(file, codec, width, height, frames) {
   assert.equal(p.status, 0, p.stderr);
   const st = JSON.parse(p.stdout).streams[0];
   assert.equal(st.codec_name, codec); assert.equal(st.width, width); assert.equal(st.height, height); assert.equal(Number(st.nb_frames), frames);
-  const playback = spawnSync(system, ['-v', 'error', '-i', file, '-map', '0:v:0', '-f', 'null', '-'], { encoding: 'utf8' });
+  const playback = spawnSync(bundled, ['-v', 'error', '-i', file, '-map', '0:v:0', '-f', 'null', '-'], { encoding: 'utf8' });
   assert.equal(playback.status, 0, playback.stderr);
 }
 try {

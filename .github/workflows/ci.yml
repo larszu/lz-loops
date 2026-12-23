@@ -49,8 +49,26 @@ jobs:
         if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y ffmpeg
       - name: Separately installed FFmpeg (macOS; test only)
-        if: runner.os == 'macOS'
+        if: matrix.target == 'darwin-arm64'
         run: command -v ffmpeg && command -v ffprobe || brew install ffmpeg
+      # Intel Homebrew built dependencies from source and reached the runner timeout.
+      # Only a separate, already-published GPLv3 CLI TEST fixture from the same owner.
+      # Its source archives and exact build script are on the official release page.
+      # Never placed in vendor/, an app bundle, an installer or an uploaded artifact.
+      - name: Hash-pinned external FFmpeg fixture (Intel macOS; test only)
+        if: matrix.target == 'darwin-x64'
+        shell: bash
+        run: |
+          set -euo pipefail
+          dir="$RUNNER_TEMP/lz-external-ffmpeg"
+          mkdir -p "$dir"
+          curl --fail --location --silent --show-error --max-time 120 https://github.com/larszu/lz-scopes/releases/download/ffmpeg-9.0.2-lzs2/ffmpeg-9.0.2-lzs2-darwin-x64.zip -o "$dir/ffmpeg.zip"
+          echo "afc12ed927d83a4798da00e3bfc034b185d2b86eee10af0facab5e3a5048c120  $dir/ffmpeg.zip" | shasum -a 256 -c -
+          # Copy only the two known members to fixed paths; no archive path extraction.
+          unzip -p "$dir/ffmpeg.zip" ffmpeg > "$dir/ffmpeg"
+          unzip -p "$dir/ffmpeg.zip" ffprobe > "$dir/ffprobe"
+          chmod 755 "$dir/ffmpeg" "$dir/ffprobe"
+          echo "$dir" >> "$GITHUB_PATH"
       - name: Separately installed FFmpeg (Windows; test only)
         if: runner.os == 'Windows'
         shell: pwsh
