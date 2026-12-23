@@ -118,6 +118,29 @@ test('Updates abgelaufen vor diesem Release: läuft Free, Hinweis auf Verlänger
   assert.ok(s.getItem('lz-loops-lizenz'), 'bleibt gespeichert für den Verlängerungshinweis');
 });
 
+test('eine ältere Lizenzdatei ersetzt keine neuere: Pro bleibt, auch nach dem Neustart', async () => {
+  pflichtAn();
+  const opt = { speicher: s, schluessel: SCHLUESSEL };
+  const neu = lizenz({ produkt: 'lz-loops', updatesBis: '2028-12-01' });
+  await L.einspielen(neu, opt);
+  for (const updatesBis of ['2026-01-01', '2027-12-01']) { // abgelaufen; noch gültig, aber kürzer
+    const e = await L.einspielen(lizenz({ produkt: 'lz-loops', ausgestellt: '2025-01-01', updatesBis }), opt);
+    assert.equal(e.lizenz.updatesBis, '2028-12-01', updatesBis);
+    assert.equal(e.behalten, true);
+    assert.equal(L.pro(), true);
+    assert.equal(s.getItem('lz-loops-lizenz'), neu);
+  }
+  await L.ladeGespeicherte(opt);
+  assert.equal(L.pro(), true);
+  // Die Verlängerung ersetzt die alte weiterhin, und eine unlesbare gespeicherte steht nichts im Weg.
+  const laenger = lizenz({ produkt: 'lz-loops', updatesBis: '2029-12-01' });
+  assert.equal((await L.einspielen(laenger, opt)).behalten, undefined);
+  assert.equal(s.getItem('lz-loops-lizenz'), laenger);
+  s.setItem('lz-loops-lizenz', 'kaputt');
+  assert.equal((await L.einspielen(neu, opt)).gueltig, true);
+  assert.equal(s.getItem('lz-loops-lizenz'), neu);
+});
+
 test('abgelehnt und nicht gespeichert: anderes Produkt, Fälschung, fremder Schlüssel, Unsinn', async () => {
   const fremd = generateKeyPairSync('ed25519').privateKey;
   const echt = JSON.parse(lizenz({ produkt: 'lz-loops', updatesBis: '2027-12-01' }));
