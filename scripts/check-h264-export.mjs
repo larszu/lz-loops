@@ -7,12 +7,14 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { spawnSync } from 'node:child_process';
 const require = createRequire(import.meta.url);
-const { createServer } = require('../electron/server.cjs');
-const { encodersFor, pickH264 } = require('../electron/h264.cjs');
+const appDir = process.env.LZ_LOOPS_TEST_APP_DIR;
+const { createServer } = require(appDir ? join(appDir, 'electron', 'server.cjs') : '../electron/server.cjs');
+const { encodersFor, pickH264 } = require(appDir ? join(appDir, 'electron', 'h264.cjs') : '../electron/h264.cjs');
 assert.equal(process.argv.length, 5, 'Usage: node scripts/check-h264-export.mjs BUNDLED SYSTEM FFPROBE');
 const [bundled, system, ffprobe] = process.argv.slice(2).map(p => resolve(p));
 const work = mkdtempSync(join(tmpdir(), 'lz-h264-regression-'));
 const h264WithoutFallback = pickH264(bundled, encodersFor(bundled));
+if (process.env.LZ_LOOPS_EXPECT_NO_GPU === '1') assert.equal(h264WithoutFallback, null, 'Der Linux-Test muss einen Rechner ohne lauffähigen Hardwareencoder abbilden');
 async function usingServer(fallback, fn) {
   const srv = createServer({ ffmpeg: bundled, h264FallbackPaths: fallback, outDir: join(work, 'loops'), lyricsDir: join(work, 'lyrics') });
   await new Promise((ok, fail) => srv.once('error', fail).listen(0, '127.0.0.1', ok));
