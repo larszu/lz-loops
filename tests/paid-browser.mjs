@@ -1,0 +1,40 @@
+// Actual official-preview UI using isolated local server, signed synthetic license and real browser.
+import assert from 'node:assert/strict';
+import { createRequire } from 'node:module';
+import { generateKeyPairSync,sign } from 'node:crypto';
+import { mkdtempSync,rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join,resolve } from 'node:path';
+import { chromium } from 'playwright';
+const require=createRequire(import.meta.url), appDir=process.env.LZ_LOOPS_TEST_APP_DIR||resolve('.');
+const {createServer}=require(join(appDir,'electron','server.cjs'));
+const {createLicensePolicy}=require(join(appDir,'electron','license-policy.cjs'));
+const {privateKey,publicKey}=generateKeyPairSync('ed25519');
+const keys={'ui-synthetic':publicKey.export({format:'jwk'}).x};
+const daten=Buffer.from(JSON.stringify({v:1,id:'L-BROWSER',produkt:'lz-loops',edition:'pro',kaeufer:'k_'+'0'.repeat(24),ausgestellt:'2026-01-01',updatesBis:'2027-12-01'})).toString('base64url');
+const license=JSON.stringify({format:'lz-lizenz/1',schluessel:'ui-synthetic',daten,signatur:sign(null,Buffer.from('lz-lizenz/1.'+daten),privateKey).toString('base64url')});
+const root=mkdtempSync(join(tmpdir(),'lz-paid-web-'));
+const p=createLicensePolicy({required:true,file:join(root,'license.lzlizenz'),testKeys:keys,testReleaseDate:'2026-12-16'});
+const srv=createServer({licensePolicy:p,outDir:join(root,'out'),lyricsDir:join(root,'lyrics'),ffmpeg:process.env.LZ_LOOPS_TEST_FFMPEG||'ffmpeg'});
+await new Promise((ok,fail)=>srv.once('error',fail).listen(0,'127.0.0.1',ok));
+let browser;
+try {
+  browser=await chromium.launch({args:['--use-angle=swiftshader','--enable-unsafe-swiftshader']});
+  const page=await browser.newPage({viewport:{width:1440,height:900}});
+  await page.goto(`http://127.0.0.1:${srv.address().port}/`);
+  await page.waitForFunction(()=>document.querySelector('#formate input[value=h264]')?.checked && document.querySelector('#lyrics').disabled);
+  assert.equal(await page.textContent('#lizenz'),'Free');
+  assert.equal(await page.isDisabled('#wall-open'),true);
+  assert.equal(await page.isDisabled('#formate input[value=prores]'),true);
+  await page.click('#lizenz');await page.waitForSelector('#lizenz-dialog[open]');
+  assert.equal(await page.isVisible('#lizenz-kaufen'),false);
+  await page.click('#lizenz-dialog summary');await page.fill('#lizenz-feld',license);await page.click('#lizenz-einspielen');
+  await page.waitForFunction(()=>document.querySelector('#lizenz').textContent==='Pro' && !document.querySelector('#lyrics').disabled && !document.querySelector('#formate input[value=prores]').disabled);
+  assert.equal(await page.isDisabled('#wall-open'),false);
+  await page.reload();await page.waitForFunction(()=>document.querySelector('#lizenz').textContent==='Pro');
+  await page.click('#lizenz');await page.click('#lizenz-entfernen');
+  await page.waitForFunction(()=>document.querySelector('#lizenz').textContent==='Free' && document.querySelector('#lyrics').disabled);
+  await page.reload();await page.waitForFunction(()=>document.querySelector('#formate input[value=h264]')?.checked && document.querySelector('#lyrics').disabled);
+  assert.equal(await page.textContent('#lizenz'),'Free');
+  console.log('Paid-preview browser: required mode, Free/Pro, signed server import, reload, removal, no checkout verified');
+} finally {if(browser)await browser.close();await new Promise(ok=>srv.close(ok));rmSync(root,{recursive:true,force:true});}

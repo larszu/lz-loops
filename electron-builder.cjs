@@ -2,6 +2,9 @@
 // gesetzt sind; sonst ad hoc (arm64-macOS startet völlig unsignierte Programme nicht).
 // Das gepackte package.json darf nicht "type": "module" sagen – extraMetadata setzt commonjs.
 const signed = Boolean(process.env.CSC_LINK);
+// Intentionally NOT enabled by release.yml. This is an internal paid-preview candidate only.
+const licenseMode = process.env.LZ_LOOPS_PAID_PREVIEW === '1' ? 'paid-preview' : 'legacy';
+if (licenseMode==='paid-preview' && process.env.GITHUB_WORKFLOW==='release') throw Error('Interner Paid-Preview ist kein veröffentlichter Verkaufs-Bau.');
 const { existsSync } = require('node:fs');
 const path = require('node:path');
 
@@ -21,9 +24,9 @@ function afterPack(ctx) {
   const { cpSync, writeFileSync, mkdirSync } = require('node:fs');
   const mcp = path.join(res, 'lz-mcp');
   mkdirSync(mcp, {recursive:true});
-  writeFileSync(path.join(mcp, 'package.json'), JSON.stringify({type:'module'}));
-  for (const f of ['mcp/server.mjs','electron/lyrics.cjs','electron/h264.cjs','electron/speech.cjs','electron/images.cjs',
-      'web/song.mjs','web/timing.mjs','web/lyrics-core.mjs','web/state.js','web/looks.js','web/displaycam.js',
+  writeFileSync(path.join(mcp, 'package.json'), JSON.stringify({type:'module',lzLicenseMode:licenseMode}));
+  for (const f of ['mcp/server.mjs','electron/lyrics.cjs','electron/h264.cjs','electron/license-policy.cjs','electron/speech.cjs','electron/images.cjs',
+      'web/package.json','web/lizenz-app.js','web/lizenz','web/song.mjs','web/timing.mjs','web/lyrics-core.mjs','web/state.js','web/looks.js','web/displaycam.js',
       'node_modules/@modelcontextprotocol/core','node_modules/@modelcontextprotocol/server','node_modules/zod']) {
     cpSync(path.join(__dirname,f),path.join(mcp,f),{recursive:true});
   }
@@ -45,7 +48,7 @@ const basis = {
   copyright: `Copyright © ${new Date().getFullYear()} Lars Zumpe`,
   directories: { output: 'release', buildResources: 'build' },
   files: ['electron/**/*', 'web/**/*', 'package.json'],
-  extraMetadata: { type: 'commonjs', main: 'electron/main.cjs' },
+  extraMetadata: { type: 'commonjs', main: 'electron/main.cjs', lzLicenseMode: licenseMode },
   npmRebuild: false,
   afterPack,
   mac: {

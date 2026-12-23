@@ -92,3 +92,23 @@ jobs:
         run: node scripts/verify-release.mjs --platform release ${{ matrix.platform }}
       - name: Real H.264, audio and codec exports from packed app.asar and Resources FFmpeg
         run: node scripts/check-h264-package.mjs release
+  paid-preview:
+    # Only a pull-request test, no release, no upload, no signing/commerce secrets.
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+      LZ_LOOPS_PAID_PREVIEW: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm }
+      - run: sudo apt-get update && sudo apt-get install -y ffmpeg
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: node scripts/lizenz-schluessel.mjs
+      - run: node scripts/ffmpeg-fetch.mjs linux-x64
+      - run: node scripts/notices.mjs
+      - run: npx electron-builder --config electron-builder.cjs --linux --x64 --dir --publish never
+      - run: node scripts/check-paid-preview.mjs release/linux-unpacked/resources

@@ -1,6 +1,6 @@
 // Free/Pro für LZ Loops. Die Prüfung läuft offline über die signierte Lizenzdatei (lz-lizenz,
 // Vendor-Kopie in web/lizenz). Ohne Lizenz ist alles Freie unbegrenzt nutzbar.
-import { pruefeLizenz, setzeLizenz, istPro, darf, lizenzpflicht, lizenzZustand, meldung } from './lizenz/index.js';
+import { pruefeLizenz, setzeLizenz, setzeLizenzpflicht, istPro, darf, lizenzpflicht, lizenzZustand, meldung } from './lizenz/index.js';
 
 export const PRODUKT = 'lz-loops';
 export const KAUFEN = 'https://lizenz.zumpelars.de/kaufen/lz-loops';
@@ -18,19 +18,44 @@ export const SCHLUESSEL = Object.freeze({ 'lz-2027-a': 'R7DmFM5Mk8BGR122ojwtThgm
 export const TESTSCHLUESSEL = Object.freeze({ 'test-1': 'aBPtOveDiiI5u7i9dyZpcYDzCbBld9yeAWl-JVpIHR0' });
 
 const SPEICHER = 'lz-loops-lizenz';
+let official = false;
+export const officialPreview = () => official;
+export function setOfficialPreview(value) {
+  official = Boolean(value);
+  setzeLizenzpflicht(PRODUKT, official ? true : undefined);
+  if (official) setzeLizenz(PRODUKT, undefined);
+}
+async function serverLicense(method = 'GET', body, fetcher = globalThis.fetch) {
+  const r = await fetcher('/api/license',{method,...(body===undefined?{}:{headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})});
+  if (!r.ok) throw Error('Lokale Lizenzprüfung nicht erreichbar.');
+  const state=await r.json();
+  if (!state.required) throw Error('Lizenzpflichtiger Programm-Bau nicht bestätigt.');
+  setzeLizenz(PRODUKT,state.result || undefined);
+  return state;
+}
+export async function syncOfficial({ speicher = globalThis.localStorage, fetcher = globalThis.fetch } = {}) {
+  if (!official) return;
+  let state=await serverLicense('GET',undefined,fetcher);
+  const local=speicher?.getItem(SPEICHER);
+  if(local && state.migrationAllowed) state=await serverLicense('POST',{license:local},fetcher); // Server rejects invalid or older files.
+  return state;
+}
+export async function removeOfficial({speicher=globalThis.localStorage,fetcher=globalThis.fetch}={}) {
+  if (official) await serverLicense('DELETE',undefined,fetcher);
+  entfernen({speicher});
+}
 
-// Ob Pro-Funktionen ohne Lizenz gesperrt sind, entscheidet allein der Schalter `lizenzpflicht` im Katalog
-// (web/lizenz/produkte.json, Quelle lz-lizenz/katalog). Bis zum Shop-Start steht er auf false: alles ist frei.
-// Einschalten: lz-lizenz/docs/lizenzpflicht.md. Der Schalter wirkt nur dort, wo die App fragt, und das sind die
-// Funktionen in PRO_TEXTE. Die übrigen Pro-Funktionen des Katalogs (alle Looks, Mitsingtexte, LTC, Key/Fill,
-// DeckLink, Videowand, MCP, ohne Wasserzeichen) fragt noch keine Stelle ab (Issue #11).
+// Der öffentliche Katalog bleibt lizenzpflicht:false; nur der ausdrücklich interne Paketmodus schaltet
+// die bestätigte lokale Serverprüfung ein. PRO_TEXTE ist der bisherige Exportumfang, im Paid-Preview
+// zusätzlich Lyrics/DeckLink/LTC/Key-Fill, Videowand und MCP. Basis-Looks und Wasserzeichen sind offen
+// (Issue #11). Der interne Preview ist kein freigegebener Verkaufs-Bau.
 
 /** Pro-Funktionen, die diese Version bei aktiver Lizenzpflicht sperrt, mit Text für den Lizenzdialog. */
 export const PRO_TEXTE = Object.freeze({
   'export-prores': 'Export als ProRes',
   'export-hap': 'Export als HAP',
   'export-dxv': 'Export als DXV',
-  'aufloesung-4k-plus': 'Videos größer als 1920 × 1080, z. B. 4K',
+  'aufloesung-4k-plus': 'Videos und Standbilder größer als 1920 × 1080, z. B. 4K',
 });
 
 /** Darf LZ Loops die Funktion jetzt nutzen? Funktionsnamen aus lz-lizenz/katalog/produkte.json, Tippfehler werfen. */
@@ -40,7 +65,7 @@ export function darfFunktion(funktion) {
 
 /** Texte der Funktionen, die erst Pro freischaltet (leer, solange die Lizenzpflicht aus ist). */
 export function proVorteile() {
-  return lizenzpflicht(PRODUKT) ? Object.values(PRO_TEXTE) : [];
+  return lizenzpflicht(PRODUKT) ? [...Object.values(PRO_TEXTE), ...(official ? ['Lyrics einschließlich LTC/Key-Fill/DeckLink','Videowand und Display-Mapping','MCP'] : [])] : [];
 }
 
 /** Codec im Exportdialog → Funktion im Katalog. */
@@ -84,7 +109,13 @@ export async function ladeGespeicherte({ speicher = globalThis.localStorage, sch
  * Neue Lizenz einspielen. Gespeichert wird nur, was zu LZ Loops gehört und echt signiert ist. Nach einer Verlängerung hat
  * man zwei Dateien: Die ältere ersetzt die neuere nicht; dann kommt das Ergebnis der neueren mit `behalten: true` zurück.
  */
-export async function einspielen(inhalt, { speicher = globalThis.localStorage, schluessel = SCHLUESSEL } = {}) {
+export async function einspielen(inhalt, { speicher = globalThis.localStorage, schluessel = SCHLUESSEL, fetcher = globalThis.fetch } = {}) {
+  if(official) {
+    const state=await serverLicense('POST',{license:String(inhalt).trim()},fetcher);
+    const e=state.attempt;
+    if ((e?.gueltig || e?.grund === 'updates-abgelaufen') && !state.behalten) speicher?.setItem(SPEICHER,String(inhalt).trim());
+    return state.behalten ? {...e,behalten:true} : e;
+  }
   const ergebnis = await pruefe(String(inhalt).trim(), schluessel);
   if (ergebnis.gueltig || ergebnis.grund === 'updates-abgelaufen') {
     const da = speicher?.getItem(SPEICHER);
