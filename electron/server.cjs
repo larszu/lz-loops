@@ -11,6 +11,7 @@ const crypto = require('node:crypto');
 const { spawn, spawnSync } = require('node:child_process');
 const images = require('./images.cjs');
 const { createLyrics } = require('./lyrics.cjs');
+const { resolveH264, encodeArgs, MISSING } = require('./h264.cjs');
 
 const VERSION = require('../package.json').version;
 
@@ -26,8 +27,8 @@ const CODECS = {
     args: ['-c:v', 'hap', '-format', 'hap_q', '-chunks', '4'] },
   dxv: { label: 'DXV 3 (Resolume)', encoder: 'dxv', ext: '.mov', mod: 4, yuv: false,
     args: ['-c:v', 'dxv', '-format', 'dxt1'] },
-  h264: { label: 'H.264 (MP4)', encoder: 'libx264', ext: '.mp4', mod: 2, yuv: true,
-    args: ['-c:v', 'libx264', '-preset', 'slow', '-crf', '14', '-pix_fmt', 'yuv420p', '-movflags', '+faststart'] },
+  // Encoder vom System (electron/h264.cjs): das mitgelieferte LGPL-ffmpeg hat kein libx264
+  h264: { label: 'H.264 (MP4)', encoder: 'h264', ext: '.mp4', mod: 2, yuv: true, args: null },
 };
 
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
@@ -57,7 +58,7 @@ function defaultOutDir() {
   return path.join(os.homedir(), process.platform === 'win32' ? 'Videos' : 'Movies', 'LZ Loops');
 }
 
-function createServer({ webDir = path.join(__dirname, '..', 'web'), outDir = defaultOutDir(), ffmpeg = 'ffmpeg', reveal, lyricsDir, displays = () => [] } = {}) {
+function createServer({ webDir = path.join(__dirname, '..', 'web'), outDir = defaultOutDir(), ffmpeg = 'ffmpeg', h264FallbackPaths, reveal, lyricsDir, displays = () => [] } = {}) {
   let encoders = null;
   function getEncoders() {
     if (encoders) return encoders;
@@ -71,6 +72,12 @@ function createServer({ webDir = path.join(__dirname, '..', 'web'), outDir = def
     } catch { /* kein ffmpeg */ }
     return encoders;
   }
+  /** Encodername eines Formats; 'h264' = der lauffähige H.264-Encoder dieses Rechners (oder null). */
+  let h264Selection;
+  const h264 = () => h264Selection === undefined ? (h264Selection = resolveH264(ffmpeg, getEncoders(), h264FallbackPaths)) : h264Selection;
+  const encoderOf = (spec) => spec.encoder === 'h264' ? h264()?.encoder || null : spec.encoder;
+  const canWrite = (spec) => spec.encoder === 'h264' ? Boolean(h264()) : getEncoders().has(spec.encoder);
+  const ffmpegOf = (spec) => spec.encoder === 'h264' ? h264().ffmpeg : ffmpeg;
 
   function diag() {
     const enc = getEncoders();
@@ -78,12 +85,12 @@ function createServer({ webDir = path.join(__dirname, '..', 'web'), outDir = def
       version: VERSION,
       ffmpeg: enc.size > 0,
       outDir,
-      codecs: Object.fromEntries(Object.entries(CODECS).map(([k, c]) => [k, { label: c.label, available: enc.has(c.encoder) }])),
+      codecs: Object.fromEntries(Object.entries(CODECS).map(([k, c]) => [k, { label: c.label, available: canWrite(c), encoder: encoderOf(c), ...(c.encoder === 'h264' ? { external: h264()?.external || false, hint: h264() ? '' : MISSING } : {}) }])),
     };
   }
 
   const jobs = new Map();
-  const lyrics = createLyrics({ dataDir: lyricsDir, ffmpeg, getEncoders, reveal });
+  const lyrics = createLyrics({ dataDir: lyricsDir, ffmpeg, getEncoders, h264FallbackPaths, reveal });
 
   function startJob(spec) {
     const w = Math.trunc(spec.width), h = Math.trunc(spec.height), frames = Math.trunc(spec.frames);
@@ -91,9 +98,8 @@ function createServer({ webDir = path.join(__dirname, '..', 'web'), outDir = def
     if (!(frames >= 1 && frames <= 100000)) throw new UserError('Bildanzahl ungültig');
     const codecs = (spec.codecs || []).filter((c) => CODECS[c]);
     if (!codecs.length) throw new UserError('Kein Format gewählt');
-    const enc = getEncoders();
-    const missing = codecs.filter((c) => !enc.has(CODECS[c].encoder)).map((c) => CODECS[c].label);
-    if (missing.length) throw new UserError(`ffmpeg kann nicht schreiben: ${missing.join(', ')}`);
+    const missing = codecs.filter((c) => !canWrite(CODECS[c])).map((c) => CODECS[c].label);
+    if (missing.length) throw new UserError(`ffmpeg kann nicht schreiben: ${missing.join(', ')}${codecs.includes('h264') && !h264() ? '. ' + MISSING : ''}`);
     for (const c of codecs) {
       const m = CODECS[c].mod;
       if (w % m || h % m) throw new UserError(`${CODECS[c].label} braucht eine Bildgröße, die durch ${m} teilbar ist`);
@@ -106,8 +112,8 @@ function createServer({ webDir = path.join(__dirname, '..', 'web'), outDir = def
       fs.writeFileSync(file, ''); // Namen sofort belegen
       const vf = CODECS[c].yuv ? 'vflip,scale=out_color_matrix=bt709:out_range=tv' : 'vflip'; // WebGL liest von unten
       const args = ['-y', '-loglevel', 'error', '-f', 'rawvideo', '-pix_fmt', 'rgba', '-s', `${w}x${h}`, '-r', fpsArg(spec.fps),
-        '-i', '-', '-vf', vf, ...CODECS[c].args, ...COLOR_TAGS, file];
-      const proc = spawn(ffmpeg, args, { stdio: ['pipe', 'ignore', 'pipe'], windowsHide: true });
+        '-i', '-', '-vf', vf, ...(CODECS[c].args || encodeArgs(encoderOf(CODECS[c]), { width: w, height: h, fps: spec.fps })), ...COLOR_TAGS, file];
+      const proc = spawn(ffmpegOf(CODECS[c]), args, { stdio: ['pipe', 'ignore', 'pipe'], windowsHide: true });
       const p = { codec: c, file, proc, err: '', exit: null };
       proc.stderr.on('data', (d) => { p.err = (p.err + d).slice(-2000); });
       p.done = new Promise((res) => proc.on('close', (code) => { p.exit = code; res(code); }));

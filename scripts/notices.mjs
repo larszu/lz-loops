@@ -5,7 +5,7 @@
 //                               DeckLink-SDK-Header (nur macOS) und alle npm-Pakete aus "dependencies"
 //                               samt Unterabhängigkeiten (Lizenztext aus node_modules)
 //   LICENSE.electron.txt, LICENSES.chromium.html  aus node_modules/electron/dist
-//   ffmpeg/                     GPL- und weitere Texte des mitgelieferten ffmpeg + Quelltextangebot
+//   ffmpeg/                     LGPL- und weitere Texte des mitgelieferten ffmpeg + Quelltextangebot
 import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join, resolve } from 'node:path';
@@ -62,7 +62,7 @@ export function build() {
   rmSync(OUT, { recursive: true, force: true });
   mkdirSync(OUT, { recursive: true });
   const parts = [
-    `Third-party notices for LZ Loops\n${'='.repeat(32)}\n\nffmpeg: folder ffmpeg/ (GPLv3, source offer in ffmpeg/SOURCE.txt).`,
+    `Third-party notices for LZ Loops\n${'='.repeat(32)}\n\nffmpeg: folder ffmpeg/ (LGPL-3.0-or-later, no GPL parts; source offer in ffmpeg/SOURCE.txt).`,
     NOISE,
     `Public Sans (web/fonts/)\nhttps://github.com/uswds/public-sans\n\n${readFileSync(join(ROOT, 'web', 'fonts', 'OFL.txt'), 'utf8').trim()}`,
     `Poppins Bold (web/fonts/Poppins-Bold.ttf)\nhttps://github.com/itfoundry/Poppins\n\n${readFileSync(join(ROOT, 'web', 'fonts', 'Poppins-OFL.txt'), 'utf8').trim()}`,
@@ -84,11 +84,15 @@ export function build() {
   const manifest = JSON.parse(readFileSync(join(ROOT, 'scripts', 'ffmpeg-builds.json'), 'utf8'));
   const t = Object.values(manifest.targets)[0];
   writeFileSync(join(OUT, 'ffmpeg', 'SOURCE.txt'), `ffmpeg in LZ Loops: FFmpeg ${t.version}, ${t.provider}.
-Licence: GNU General Public License version 3 (GPL-3.0.txt). ffmpeg runs as a separate program;
-LZ Loops does not link it.
+Licence: GNU Lesser General Public License version 3 or later (LGPL-3.0.txt, which adds
+permissions to GPL-3.0.txt). Built without --enable-gpl and without --enable-nonfree; no x264/x265.
+ffmpeg runs as a separate program; LZ Loops does not link it. You may replace it with your own
+build of the same sources (resources/ffmpeg/ in the installed app).
+Further licences in this folder: libsrt (MPL-2.0), mbedTLS (Apache-2.0), snappy (BSD-3-Clause),
+NVIDIA and AMD encoder headers (MIT, Windows/Linux only), zlib.
 
-Corresponding source (GPLv3 section 6): every LZ Loops release carries the exact source archives
-and the build script next to the installers. The same files are at ${t.page}
+Corresponding source: every LZ Loops release carries the exact source archives and the build
+script next to the installers. The same files are at ${t.page}
 Build script: ${t.buildScript}
 
 ${manifest.sources.files.map((s) => `- ${s.name} (${s.for}) sha256 ${s.sha256}`).join('\n')}

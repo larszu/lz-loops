@@ -2,6 +2,7 @@
 // Der Browser setzt jedes Bild selbst zusammen (Text, Hintergründe, Loops) und schickt rohe RGBA-Pixel;
 // gleiche Bilder hintereinander kommen nur einmal (repeat). Dieser Teil reicht sie an ffmpeg weiter.
 'use strict';
+const { resolveH264, encodeArgs, MISSING } = require('./h264.cjs');
 const fs = require('node:fs');
 const speech = require('./speech.cjs');
 const os = require('node:os');
@@ -23,8 +24,8 @@ const LCODECS = {
     args: ['-c:v', 'prores_ks', '-profile:v', '4', '-pix_fmt', 'yuva444p10le', '-vendor', 'apl0'] },
   hap: { label: 'HAP', encoder: 'hap', ext: '.mov', mod: 4, args: ['-c:v', 'hap', '-format', 'hap', '-chunks', '8'] },
   png_seq: { label: 'PNG-Sequenz', encoder: 'png', ext: '', mod: 1, args: ['-c:v', 'png', '-pix_fmt', 'rgba', '-compression_level', '3', '-start_number', '0'] },
-  h264_preview: { label: 'MP4-Vorschau mit Ton', encoder: 'libx264', ext: '.mp4', mod: 2, preview: true,
-    args: ['-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-crf', '20', '-preset', 'veryfast', '-movflags', '+faststart'] },
+  // Encoder vom System (electron/h264.cjs): das mitgelieferte LGPL-ffmpeg hat kein libx264
+  h264_preview: { label: 'MP4-Vorschau mit Ton', encoder: 'h264', ext: '.mp4', mod: 2, preview: true, args: null },
 };
 
 const LIESMICH = ({ tc, rate, w, h, fps }) => `LZ LOOPS · LYRICS-EXPORT
@@ -241,7 +242,12 @@ function zipFolder(folder, zipPath) {
 }
 
 // ------------------------------------------------------------------ Handler
-function createLyrics({ dataDir = process.env.LZ_LOOPS_LYRICS_DATA || defaultDataDir(), templatesDir = path.join(__dirname, '..', 'vorlagen'), ffmpeg = 'ffmpeg', getEncoders, reveal } = {}) {
+function createLyrics({ dataDir = process.env.LZ_LOOPS_LYRICS_DATA || defaultDataDir(), templatesDir = path.join(__dirname, '..', 'vorlagen'), ffmpeg = 'ffmpeg', getEncoders, h264FallbackPaths, reveal } = {}) {
+  let h264Selection;
+  const h264 = () => h264Selection === undefined ? (h264Selection = resolveH264(ffmpeg, getEncoders(), h264FallbackPaths)) : h264Selection;
+  const encoderOf = (spec) => spec.encoder === 'h264' ? h264()?.encoder || null : spec.encoder;
+  const canWrite = (spec) => spec.encoder === 'h264' ? Boolean(h264()) : getEncoders().has(spec.encoder);
+  const ffmpegOf = (spec) => spec.encoder === 'h264' ? h264().ffmpeg : ffmpeg;
   const DIRS = { export: path.join(dataDir, 'Exporte'), projects: path.join(dataDir, 'Projekte'), media: path.join(dataDir, 'Medien') };
   const work = fs.mkdtempSync(path.join(os.tmpdir(), 'lz-lyrics-'));
   const ensure = () => { for (const d of Object.values(DIRS)) fs.mkdirSync(d, { recursive: true }); };
@@ -348,12 +354,11 @@ function createLyrics({ dataDir = process.env.LZ_LOOPS_LYRICS_DATA || defaultDat
     if (!(w >= 16 && w <= 16384 && h >= 16 && h <= 16384)) throw new UserError('Bildgröße außerhalb 16–16384 px');
     const frames = Math.round(dur * fps);
     if (!(frames >= 1 && frames <= 1e6)) throw new UserError('Länge ungültig');
-    const enc = getEncoders();
     const tasks = (spec.tasks || []).map((t) => ({ key: safe(t.key, 'ALLE'), label: String(t.label || t.key), codecs: (t.codecs || []).filter((c) => LCODECS[c]) })).filter((t) => t.codecs.length);
     if (!tasks.length && !spec.clips) throw new UserError('Kein Format gewählt');
     if (new Set(tasks.map((t) => t.key)).size !== tasks.length) throw new UserError('Ausgaben mit gleichem Namen');
-    const missing = [...new Set(tasks.flatMap((t) => t.codecs))].filter((c) => !enc.has(LCODECS[c].encoder)).map((c) => LCODECS[c].label);
-    if (missing.length) throw new UserError(`ffmpeg kann nicht schreiben: ${missing.join(', ')}`);
+    const missing = [...new Set(tasks.flatMap((t) => t.codecs))].filter((c) => !canWrite(LCODECS[c])).map((c) => LCODECS[c].label);
+    if (missing.length) throw new UserError(`ffmpeg kann nicht schreiben: ${missing.join(', ')}${tasks.some(t => t.codecs.includes('h264_preview')) && !h264() ? '. ' + MISSING : ''}`);
     ensure();
     const name = safe(P.name, 'lyrics');
     const d = new Date(), p2 = (x) => String(x).padStart(2, '0');
@@ -392,11 +397,11 @@ function createLyrics({ dataDir = process.env.LZ_LOOPS_LYRICS_DATA || defaultDat
         if (spec.yuv) vf.push('scale=out_color_matrix=bt709:out_range=tv');
         if (vf.length) args.push('-vf', vf.join(','));
       }
-      args.push(...spec.args);
+      args.push(...(spec.args || encodeArgs(encoderOf(spec), { width: W2, height: H2, fps: ex.fps, preview: spec.preview })));
       if (useAudio) args.push('-c:a', 'aac', '-b:a', '192k', '-af', 'apad', '-shortest');
       if (c === 'png_seq') { fs.mkdirSync(base, { recursive: true }); out = base; args.push('-f', 'image2', path.join(base, 'frame_%06d.png')); }
       else { out = base + spec.ext; args.push(...COLOR_TAGS, '-timecode', startTc, out); }
-      const proc = spawn(ffmpeg, args, { stdio: ['pipe', 'ignore', 'pipe'], windowsHide: true });
+      const proc = spawn(ffmpegOf(spec), args, { stdio: ['pipe', 'ignore', 'pipe'], windowsHide: true });
       const p = { codec: c, out, proc, err: '', exit: null };
       proc.stderr.on('data', (d) => { p.err = (p.err + d).slice(-2000); });
       p.done = new Promise((res) => proc.on('close', (code) => { p.exit = code; res(code); }));
@@ -506,7 +511,7 @@ function createLyrics({ dataDir = process.env.LZ_LOOPS_LYRICS_DATA || defaultDat
     const y = ytdlp();
     return {
       ffmpeg: enc.size > 0,
-      codecs: Object.fromEntries(Object.entries(LCODECS).map(([k, c]) => [k, { label: c.label, available: enc.has(c.encoder) }])),
+      codecs: Object.fromEntries(Object.entries(LCODECS).map(([k, c]) => [k, { label: c.label, available: canWrite(c), encoder: encoderOf(c), ...(c.encoder === 'h264' ? { external: h264()?.external || false, hint: h264() ? '' : MISSING } : {}) }])),
       yt_dlp: y ? ytVersion(y) : null,
       deno: which('deno') && version(which('deno')),
       tesseract: which('tesseract') && version(which('tesseract')),

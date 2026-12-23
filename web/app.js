@@ -464,6 +464,8 @@ async function refreshServer() {
     l.className = !c.available ? 'aus' : frei ? '' : 'pro-gesperrt';
     const zusatz = !c.available ? ' <small>– dieses ffmpeg kann es nicht schreiben</small>' : frei ? '' : ' <small>– mit Pro</small>';
     l.innerHTML = `<input type="checkbox" value="${key}" ${ok ? '' : 'disabled'} ${ok && chosen.includes(key) ? 'checked' : ''}> ${c.label}${zusatz}`;
+    if (c.hint) { const note = l.querySelector('small'); if (note) note.textContent = '– ' + c.hint; }
+    if (c.external) { const note = document.createElement('small'); note.textContent = ' – lokal installiertes ffmpeg'; l.append(note); }
     l.querySelector('input').onchange = () => {
       localStorage.setItem('lz-loops-codecs', JSON.stringify(selectedCodecs()));
       updateExportInfo();

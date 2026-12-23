@@ -17,7 +17,7 @@ Hell, dunkel oder automatisch nach System: Umschalter oben rechts (A, ☀, ☾).
 
 ## Systemvoraussetzungen
 
-- **Desktop-App**: macOS 13 Ventura oder neuer mit Apple-Chip (arm64, kein Intel-Paket), Windows 10/11 x64 oder Linux x64 als AppImage (noch unterstützte Ubuntu-, Fedora- oder Debian-Fassung). Die Mindestversionen stammen aus Electron 45. Grafik mit WebGL2. Arbeitsspeicher und GPU-Leistung: nicht geprüft. Windows und Linux: auf echter Hardware nicht geprüft.
+- **Desktop-App**: macOS 13 Ventura oder neuer, je ein Paket für Apple-Chip (arm64) und Intel (x64; nur gebaut, nicht auf einem Intel-Mac geprüft), Windows 10/11 x64 oder Linux x64 als AppImage (noch unterstützte Ubuntu-, Fedora- oder Debian-Fassung). Die Mindestversionen stammen aus Electron 45. Grafik mit WebGL2. Arbeitsspeicher und GPU-Leistung: nicht geprüft. Windows und Linux: auf echter Hardware nicht geprüft.
 - **Aus dem Quelltext**: Node.js 22 oder neuer, ffmpeg im PATH.
 - **Optional**: whisper.cpp für Audio-Timing und Live-Untertitel, yt-dlp und Deno für den YouTube-Import, Tesseract für Texterkennung, Blackmagic Desktop Video für DeckLink/UltraStudio (nur Mac).
 
@@ -25,8 +25,10 @@ Kurzes Handbuch mit Bildern: [docs/handbuch](docs/handbuch/README.md). Update-We
 
 ## So arbeitest du damit
 
-1. **Installieren**: Unter [Releases](https://github.com/larszu/lz-loops/releases/latest) liegen `LZ.Loops-<version>-arm64.dmg` (Mac mit Apple-Chip), `LZ.Loops.Setup.<version>.exe` (Windows) und `LZ.Loops-<version>.AppImage` (Linux). ffmpeg ist mitgeliefert.
-   Die Mac-App ist signiert und von Apple notarisiert, sie öffnet mit normalem Doppelklick.
+1. **Installieren**: Unter [Releases](https://github.com/larszu/lz-loops/releases/latest) liegen `LZ.Loops-<version>-arm64.dmg` (Mac mit Apple-Chip), `LZ.Loops-<version>-x64.dmg` (Mac mit Intel), `LZ.Loops.Setup.<version>.exe` (Windows) und `LZ.Loops-<version>.AppImage` (Linux). ffmpeg ist mitgeliefert; für H.264 kann ein separates, lokal installiertes ffmpeg notwendig sein (siehe Export).
+   - **Mac**: DMG öffnen, LZ Loops auf „Programme“ ziehen. Die signierte und von Apple notarisierte App öffnet mit normalem Doppelklick.
+   - **Windows**: Setup doppelklicken. Es installiert ohne Administratorrechte nur für dich und legt Verknüpfungen auf dem Desktop und im Startmenü an; entfernen über Einstellungen › Apps.
+   - **Linux**: AppImage ausführbar machen (Dateieigenschaften oder `chmod +x`) und doppelklicken, keine Installation nötig.
    Ohne Installation: `npm install && npm run serve` startet das Studio im Browser unter http://127.0.0.1:4197 (dann wird das ffmpeg aus dem PATH verwendet).
 2. **Look**: 13 eigene Looks, darunter Strom, Schleier, Lichter, Strahlen, Wellen, Nebel, Glas, Verlauf, Bodenschein, Kantenlicht, Lichtbalken, Spektral und Raum. Die Vorschaubilder zeigen deine aktuellen Farben. Statt eines Looks geht auch ein **eigenes Bild oder Video** (zum Beispiel eine Bildschirmaufnahme); Finish, Bildregler, Text und Kamera wirken darauf genauso. Ein Video läuft im Loop-Takt, nahtlos wird es, wenn die Loop-Länge der Videolänge entspricht. Das Bild bleibt auf diesem Rechner und steckt nicht im Loop-Code.
 3. **Finish**: Nachbearbeitung über jedem Look (Klar, Glühen, Film, Prisma, Raster, LED, Zeilen, Stufen, Duoton) mit Stärke, dazu Helligkeit, Kontrast, Sättigung, Vignette und Korn.
@@ -164,7 +166,7 @@ Die Kamera hat eigene Zeitverläufe (Wackeln, Streifen, Fokuspumpen, Flackern). 
 | H.264 | `.mp4` | alles andere |
 | PNG | `.png` | Folien, Standbild |
 
-Geschrieben wird über **ffmpeg**: in der App über das mitgelieferte GPLv3-ffmpeg aus lz-scopes, im Browserbetrieb über das ffmpeg im PATH. Das Studio zeigt nur die Formate an, die dieses ffmpeg kann. Das mitgelieferte ffmpeg schreibt ProRes, DXV 3 und H.264; HAP fehlt ihm, weil es ohne Snappy gebaut ist. Farbraum Rec. 709, Videopegel.
+Geschrieben wird über **ffmpeg**: in der App über das mitgelieferte LGPL-ffmpeg (eigener Bau in lz-scopes, `LZS_FFMPEG_LICENSE=lgpl`, ohne GPL-Teile), im Browserbetrieb über das ffmpeg im PATH. Das Studio zeigt nur die Formate an, die dieses ffmpeg kann. Das mitgelieferte ffmpeg schreibt ProRes, HAP, HAP Q, HAP Alpha, DXV 3 und PNG selbst. **H.264** kommt ohne x264 vom System: VideoToolbox auf dem Mac, Media Foundation unter Windows, NVENC/AMF mit passender Grafikkarte; die App probiert beim ersten Export, welcher Encoder läuft (`electron/h264.cjs`). Wenn der mitgelieferte Encoder nicht läuft, prüft die App ein separat installiertes ffmpeg im PATH (Linux/macOS zusätzlich /usr/bin, /usr/local/bin und /opt/homebrew/bin; optional absoluter Pfad in `LZ_LOOPS_H264_FFMPEG`). Ein CPU-Encoder wie libx264 oder libopenh264 kann dann MP4 schreiben; das zusätzliche ffmpeg wird weder mitgeliefert noch automatisch installiert. Ohne lauffähigen Encoder erklärt die App die Nachinstallation und deaktiviert H.264, andere Formate bleiben verfügbar. Unter Linux ohne NVIDIA-GPU ist die Nachinstallation eines kompatiblen ffmpeg (z. B. aus der Paketverwaltung) erforderlich. Windows: kompatibles ffmpeg installieren und den bin-Ordner zum PATH hinzufügen; App danach neu starten. Farbraum Rec. 709, Videopegel.
 
 ## Free und Pro
 
@@ -192,7 +194,7 @@ npm start           # Desktop-App aus dem Quelltext
 npm run dist:mac    # bzw. dist:win, dist:linux → release/
 ```
 
-Eine neue Version in `scripts/release-version.txt` auf main oder ein Tag `vX.Y.Z` baut über `.github/workflows/release.yml` die dmg, die exe und das AppImage und hängt sie zusammen mit den ffmpeg-Quellen (GPLv3) an die Release.
+Eine neue Version in `scripts/release-version.txt` auf main oder ein Tag `vX.Y.Z` baut über `.github/workflows/release.yml` die beiden dmg (arm64, x64), die exe und das AppImage und hängt sie zusammen mit den ffmpeg-Quellen an die Release. Signiert und notarisiert wird, sobald die Secrets gesetzt sind (`scripts/signierung.cjs`); ohne sie bleibt der Mac-Build ad hoc signiert und der Windows-Installer unsigniert.
 
 Fremdbestandteile und ihre Lizenzen: [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
