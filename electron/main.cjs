@@ -109,7 +109,8 @@ app.whenReady().then(() => {
   const displays = () => screen.getAllDisplays().map((d,i)=>({
     id:String(d.id), name:`${i+1} · ${d.label || 'Monitor'} · ${d.size.width} × ${d.size.height}${d.id===screen.getPrimaryDisplay().id?' (Hauptbildschirm)':''}`,
   }));
-  const server = createServer({ displays, outDir, ffmpeg: ffmpegPath(), reveal, lyricsDir });
+  const licenseFile = path.join(app.getPath('userData'), 'license.lzlizenz');
+  const server = createServer({ displays, outDir, ffmpeg: ffmpegPath(), reveal, lyricsDir, licenseFile });
   // Chromium speichert Designs pro Origin. Den zufälligen Port nach Möglichkeit wiederverwenden.
   const portFile = path.join(app.getPath('userData'), 'studio-port');
   let port = 0;

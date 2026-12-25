@@ -12,6 +12,7 @@ const { spawn, spawnSync } = require('node:child_process');
 const images = require('./images.cjs');
 const { createLyrics } = require('./lyrics.cjs');
 const { resolveH264, encodeArgs, MISSING } = require('./h264.cjs');
+const { createLicensePolicy, LicenseDenied, MAX_LICENSE } = require('./license-policy.cjs');
 
 const VERSION = require('../package.json').version;
 
@@ -58,7 +59,7 @@ function defaultOutDir() {
   return path.join(os.homedir(), process.platform === 'win32' ? 'Videos' : 'Movies', 'LZ Loops');
 }
 
-function createServer({ webDir = path.join(__dirname, '..', 'web'), outDir = defaultOutDir(), ffmpeg = 'ffmpeg', h264FallbackPaths, reveal, lyricsDir, displays = () => [] } = {}) {
+function createServer({ webDir = path.join(__dirname, '..', 'web'), outDir = defaultOutDir(), ffmpeg = 'ffmpeg', h264FallbackPaths, reveal, lyricsDir, licenseFile, licensePolicy = createLicensePolicy({ file:licenseFile, webDir }), displays = () => [] } = {}) {
   let encoders = null;
   function getEncoders() {
     if (encoders) return encoders;
@@ -90,14 +91,16 @@ function createServer({ webDir = path.join(__dirname, '..', 'web'), outDir = def
   }
 
   const jobs = new Map();
-  const lyrics = createLyrics({ dataDir: lyricsDir, ffmpeg, getEncoders, h264FallbackPaths, reveal });
+  const lyrics = createLyrics({ dataDir: lyricsDir, ffmpeg, getEncoders, h264FallbackPaths, reveal, licenseFile });
 
   function startJob(spec) {
     const w = Math.trunc(spec.width), h = Math.trunc(spec.height), frames = Math.trunc(spec.frames);
     if (!(w >= 16 && w <= 8192 && h >= 16 && h <= 8192)) throw new UserError('Bildgröße außerhalb 16–8192 px');
     if (!(frames >= 1 && frames <= 100000)) throw new UserError('Bildanzahl ungültig');
-    const codecs = (spec.codecs || []).filter((c) => CODECS[c]);
+    const codecs = (spec.codecs || []).filter((c) => Object.hasOwn(CODECS,c));
     if (!codecs.length) throw new UserError('Kein Format gewählt');
+    licensePolicy.dimensions(w,h);
+    for (const codec of codecs) licensePolicy.codec(codec);
     const missing = codecs.filter((c) => !canWrite(CODECS[c])).map((c) => CODECS[c].label);
     if (missing.length) throw new UserError(`ffmpeg kann nicht schreiben: ${missing.join(', ')}${codecs.includes('h264') && !h264() ? '. ' + MISSING : ''}`);
     for (const c of codecs) {
@@ -176,6 +179,7 @@ function createServer({ webDir = path.join(__dirname, '..', 'web'), outDir = def
     if (!file.startsWith(path.normalize(webDir + path.sep))) { res.writeHead(403); return res.end(); }
     fs.readFile(file, (err, data) => {
       if (err) { res.writeHead(404); return res.end('Nicht gefunden'); }
+      if (licensePolicy.required && path.basename(file).toLowerCase()==='index.html') data=Buffer.from(data.toString('utf8').replace('name="lz-loops-license-mode" content="legacy"','name="lz-loops-license-mode" content="paid-preview"'));
       res.writeHead(200, { 'Content-Type': MIME[path.extname(file)] || 'application/octet-stream', 'Cache-Control': 'no-store' });
       res.end(data);
     });
@@ -190,6 +194,21 @@ function createServer({ webDir = path.join(__dirname, '..', 'web'), outDir = def
         return send(res, 403, { error: 'Nur lokale Anfragen aus dem Studio sind erlaubt' });
       }
       const url = new URL(req.url, 'http://x');
+      await licensePolicy.ready;
+      const pathname = path.posix.normalize(decodeURIComponent(url.pathname).replace(/\\/g,'/')).toLowerCase();
+      if (pathname === '/api/license') {
+        if (req.method === 'GET') return send(res,200,licensePolicy.status());
+        if (req.headers.origin !== 'http://'+host) return send(res,403,{error:'Nur aus dem Studio möglich.'});
+        if (req.method === 'DELETE') return send(res,200,await licensePolicy.remove());
+        if (req.method !== 'POST' || req.headers['content-type'] !== 'application/json') return send(res,405,{error:'Methode nicht erlaubt'});
+        let body; try { body=JSON.parse((await readBody(req, MAX_LICENSE*2)).toString('utf8')); } catch { throw new UserError('Ungültige Lizenzanfrage'); }
+        if(typeof body?.license !== 'string' || Buffer.byteLength(body.license)>MAX_LICENSE) throw new UserError('Ungültige Lizenzdatei');
+        return send(res,200,await licensePolicy.install(body.license));
+      }
+      // A license removed during an export must not prevent cancelling partial files or stopping hardware.
+      const cleanup = req.method === 'POST' && req.headers.origin === 'http://'+host && (/^\/api\/lyrics\/export\/\w+\/cancel$/.test(pathname) || pathname === '/api/lyrics/deck/stop');
+      if (!cleanup && (pathname.startsWith('/api/lyrics/') || pathname === '/lyrics.html' || pathname === '/captions.html')) licensePolicy.require('Lyrics');
+      if (pathname === '/api/displays' || (pathname === '/ausgabe.html' && (url.searchParams.has('wall') || url.searchParams.has('display')))) licensePolicy.require('Videowand');
       if (url.pathname.startsWith('/api/lyrics/deck/')) {
         const action=url.pathname.split('/').pop();
         if(action==='list'&&req.method==='GET'){
@@ -243,6 +262,12 @@ function createServer({ webDir = path.join(__dirname, '..', 'web'), outDir = def
       if (url.pathname === '/api/still') {
         const data = await readBody(req, 512 * 1024 * 1024);
         if (data.subarray(0, 4).toString('latin1') !== '\x89PNG') throw new UserError('Kein PNG');
+        if (licensePolicy.required) {
+          if (data.length < 33 || !data.subarray(0,8).equals(Buffer.from('89504e470d0a1a0a','hex')) || data.readUInt32BE(8)!==13 || data.toString('ascii',12,16)!=='IHDR') throw new UserError('Ungültiges PNG');
+          const w = data.readUInt32BE(16), h = data.readUInt32BE(20);
+          if (!(w>0 && h>0 && w<=8192 && h<=8192)) throw new UserError('Bildgröße ungültig');
+          licensePolicy.dimensions(w,h);
+        }
         fs.mkdirSync(outDir, { recursive: true });
         const file = uniquePath(outDir, safeName(url.searchParams.get('name') || 'standbild'), '.png');
         fs.writeFileSync(file, data);
@@ -256,7 +281,7 @@ function createServer({ webDir = path.join(__dirname, '..', 'web'), outDir = def
       }
       send(res, 404, { error: 'unbekannt' });
     } catch (e) {
-      if (!res.headersSent) send(res, e instanceof UserError ? 400 : 500, { error: e.message });
+      if (!res.headersSent) send(res, e instanceof LicenseDenied ? 403 : e instanceof UserError ? 400 : 500, { error: e.message });
     }
   });
   server.outDir = outDir;

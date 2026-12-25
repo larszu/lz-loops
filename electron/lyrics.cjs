@@ -242,7 +242,7 @@ function zipFolder(folder, zipPath) {
 }
 
 // ------------------------------------------------------------------ Handler
-function createLyrics({ dataDir = process.env.LZ_LOOPS_LYRICS_DATA || defaultDataDir(), templatesDir = path.join(__dirname, '..', 'vorlagen'), ffmpeg = 'ffmpeg', getEncoders, h264FallbackPaths, reveal } = {}) {
+function createLyrics({ dataDir = process.env.LZ_LOOPS_LYRICS_DATA || defaultDataDir(), templatesDir = path.join(__dirname, '..', 'vorlagen'), ffmpeg = 'ffmpeg', getEncoders, h264FallbackPaths, reveal, licenseFile } = {}) {
   let h264Selection;
   const h264 = () => h264Selection === undefined ? (h264Selection = resolveH264(ffmpeg, getEncoders(), h264FallbackPaths)) : h264Selection;
   const encoderOf = (spec) => spec.encoder === 'h264' ? h264()?.encoder || null : spec.encoder;
@@ -519,7 +519,7 @@ function createLyrics({ dataDir = process.env.LZ_LOOPS_LYRICS_DATA || defaultDat
       data: dataDir,
       mcp: {command: which('node') || 'node', args: [path.join(
         process.resourcesPath && __dirname.includes('app.asar') ? path.join(process.resourcesPath,'lz-mcp') : path.resolve(__dirname,'..'),
-        'mcp','server.mjs')], env: {LZ_LOOPS_LYRICS_DATA: dataDir}},
+        'mcp','server.mjs')], env: {LZ_LOOPS_LYRICS_DATA: dataDir, ...(licenseFile ? {LZ_LOOPS_LICENSE_FILE:licenseFile}: {})}},
     };
   }
 

@@ -8,6 +8,7 @@ import * as Lizenz from './lizenz-app.js';
 import { SCREENS, defaultState, lookDefaults, sanitize, encodeCode, decodeCode, frameCount, drawText, textKey } from './state.js';
 
 const $ = (s) => document.querySelector(s);
+Lizenz.setOfficialPreview($('meta[name="lz-loops-license-mode"]')?.content === 'paid-preview');
 const STORE = 'lz-loops-state';
 const DESIGNS = 'lz-loops-designs';
 const LIVE = new BroadcastChannel('lz-loops');
@@ -446,6 +447,10 @@ async function refreshServer() {
     server = r.ok ? await r.json() : null;
   } catch { server = null; }
   $('#lyrics').hidden = !server;
+  $('#lyrics').disabled = Lizenz.officialPreview() && !Lizenz.darfFunktion('mitsingen');
+  $('#wall-open').disabled = Lizenz.officialPreview() && !Lizenz.darfFunktion('wall');
+  $('#lyrics').title = $('#lyrics').disabled ? 'Mit Pro' : '';
+  $('#wall-open').title = $('#wall-open').disabled ? 'Mit Pro' : '';
   const box = $('#formate');
   box.querySelectorAll('label').forEach((l) => l.remove());
   const hint = $('#server-hinweis');
@@ -472,6 +477,9 @@ async function refreshServer() {
     };
     box.append(l);
   }
+  if (Lizenz.officialPreview() && !Lizenz.pro() && !selectedCodecs().length) {
+    const free=box.querySelector('input[value=h264]:not(:disabled)'); if(free) free.checked=true;
+  }
   updateExportInfo();
 }
 function selectedCodecs() { return [...document.querySelectorAll('#formate input:checked')].map((i) => i.value); }
@@ -494,6 +502,7 @@ function updateExportInfo() {
     : nurPro
       ? `${state.width} × ${state.height} schreibt LZ Loops Pro. Free schreibt bis 1920 × 1080.`
       : `${v > 1 ? `${v} Loops à ` : ''}${n} Bilder in ${state.width} × ${state.height}. Ziel: ${server?.outDir || 'Downloads'}`;
+  $('#standbild').disabled = nurPro || (Lizenz.officialPreview() && !server);
   $('#rendern').disabled = !server?.ffmpeg || !selectedCodecs().length || tooBig || nurPro || busy;
 }
 $('#varianten').onchange = updateExportInfo;
@@ -585,6 +594,8 @@ function addResult(path) {
 
 $('#standbild').onclick = async () => {
   const st = state;
+  if (!Lizenz.groesseErlaubt(st.width,st.height)) return toast('Standbilder größer als 1920 × 1080 benötigen Pro.');
+  if (Lizenz.officialPreview() && !server) return toast('Lokaler Exportserver nicht erreichbar.');
   const off = document.createElement('canvas');
   const r = new Renderer(off, { preserve: true });
   r.setText(drawText(document.createElement('canvas'), st.text, st.width, st.height, st.colors), 'x');
@@ -640,7 +651,6 @@ await document.fonts.load('700 40px "Public Sans"').catch(() => {});
 renderColors();
 renderDesigns();
 syncUi();
-refreshServer();
 
 // ---------- Lizenz ----------
 function zeigeLizenz(meldungText, art) {
@@ -662,7 +672,8 @@ function zeigeLizenz(meldungText, art) {
   m.className = 'melden' + (art ? ' ' + art : '');
 }
 async function lizenzEinspielen(inhalt) {
-  const ergebnis = await Lizenz.einspielen(inhalt);
+  let ergebnis;
+  try { ergebnis = await Lizenz.einspielen(inhalt); } catch { return zeigeLizenz('Lokale Lizenzprüfung nicht erreichbar.','fehler'); }
   if (ergebnis.behalten) zeigeLizenz(`Diese Lizenzdatei ist älter als deine eingespielte. Die neuere (Updates bis ${ergebnis.lizenz.updatesBis}) bleibt.`, 'warn');
   else if (ergebnis.gueltig) {
     zeigeLizenz();
@@ -672,6 +683,7 @@ async function lizenzEinspielen(inhalt) {
   refreshServer();
 }
 $('#lizenz-kaufen').href = Lizenz.KAUFEN;
+if(Lizenz.officialPreview()) $('#lizenz-kaufen').hidden = true; // Internal preview, never a live checkout.
 $('#lizenz').onclick = () => {
   $('#lizenz-feld').value = '';
   $('#lizenz-datei').value = '';
@@ -687,12 +699,12 @@ $('#lizenz-einspielen').onclick = async () => {
   if (!inhalt) return zeigeLizenz('Lizenzdatei wählen oder den Text der Lizenz einfügen.', 'warn');
   await lizenzEinspielen(inhalt);
 };
-$('#lizenz-entfernen').onclick = () => {
-  Lizenz.entfernen();
+$('#lizenz-entfernen').onclick = async () => {
+  try { await Lizenz.removeOfficial(); } catch { return zeigeLizenz('Lokale Lizenzprüfung nicht erreichbar.','fehler'); }
   zeigeLizenz();
   refreshServer();
   toast('Lizenz entfernt. LZ Loops läuft als Free.');
 };
-Lizenz.ladeGespeicherte().catch(() => {}).finally(() => { zeigeLizenz(); refreshServer(); });
+(Lizenz.officialPreview() ? Lizenz.syncOfficial() : Lizenz.ladeGespeicherte()).then(()=>zeigeLizenz()).catch(()=>zeigeLizenz('Lokale Lizenzprüfung nicht erreichbar.','fehler')).finally(refreshServer);
 queueThumbs();
 requestAnimationFrame(frame);

@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url';
 import lyrics from '../electron/lyrics.cjs';
 import speech from '../electron/speech.cjs';
 import images from '../electron/images.cjs';
+import policyModule from '../electron/license-policy.cjs';
 import { timeLines, srt } from '../web/timing.mjs';
 import { songLayer, BG_STYLE } from '../web/song.mjs';
 import { LOOKS, PARAMS } from '../web/looks.js';
@@ -140,7 +141,7 @@ function insert(p, rows, format) {
   );
   p.duration = Math.max(p.duration, rows.at(-1).end);
 }
-export function createServer() {
+export function createServer({ licensePolicy = policyModule.createLicensePolicy({ file:process.env.LZ_LOOPS_LICENSE_FILE }) } = {}) {
   const server = new McpServer({ name: 'lz-loops-mcp-server', version: '1.0.0' });
   function tool(key, description, fields, fn, readOnlyHint = false, openWorldHint = false) {
     server.registerTool(
@@ -152,6 +153,9 @@ export function createServer() {
       },
       async (data, ctx) => {
         try {
+          await licensePolicy.ready;
+          if (licensePolicy.required) await licensePolicy.reload();
+          licensePolicy.require('MCP');
           return { content: [{ type: 'text', text: JSON.stringify(await fn(data, ctx)) }] };
         } catch (e) {
           return { isError: true, content: [{ type: 'text', text: e.message }] };
