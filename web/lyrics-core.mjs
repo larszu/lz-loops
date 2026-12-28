@@ -173,3 +173,36 @@ export function cueCsv(P) {
     .forEach(([typ, ln, s, e, t], i) => out.push([i + 1, typ, q(ln), secToTc(s, P.startTc, P.tcRate), secToTc(e, P.startTc, P.tcRate), s.toFixed(3), e.toFixed(3), q(t)].join(';')));
   return '\ufeff' + out.join('\r\n') + '\r\n';
 }
+
+// Tk-Generator speichert Pixelwerte, der Studio-Renderer relative Maße.
+export function readLook(data, fields) {
+  let style = data?.lyricsLook;
+  if (!style && data?.res && +data.size > 0) {
+    const height = Number(data.res.split(/x/i)[1]);
+    const margin = Number(data.margin);
+    const size = 100 * data.size / height;
+    style = {
+      font: data.font, weight: '400', italic: false, size, singleLine: false,
+      lineHeight: data.line_height, letterSpacing: 0, color: data.color, opacity: data.opacity,
+      align: data.align === 'Links' ? 'left' : data.align === 'Rechts' ? 'right' : 'center',
+      x: data.align === 'Links' ? margin : data.align === 'Rechts' ? 100-margin : 50,
+      y: data.position === 'Oben' ? margin+size/2 : data.position === 'Unten' ? 100-margin-size/2 : 50,
+      maxWidth: 100-2*margin, textCase: data.case === 'GROSS' ? 'upper' : data.case === 'klein' ? 'lower' : 'none',
+      stroke: 100*data.stroke/data.size, strokeColor: data.stroke_color,
+      shadow: data.shadow, shadowColor: data.shadow_color, shadowBlur: 100*data.shadow_blur/data.size,
+      shadowX: data.shadow_offset, shadowY: data.shadow_offset,
+      box: data.box, boxColor: data.box_color, boxOpacity: data.box_opacity, boxRadius: 15, boxPad: 20,
+    };
+  }
+  const result = {};
+  for (const [key,,type,min,max] of fields) {
+    const v = style?.[key];
+    if (type === 'range' && Number.isFinite(v)) result[key] = Math.min(max, Math.max(min, v));
+    if (type === 'select' && min.includes(v)) result[key] = v;
+    if (type === 'check' && typeof v === 'boolean') result[key] = v;
+    if (type === 'color' && typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v)) result[key] = v;
+    if (type === 'font' && typeof v === 'string' && v.trim()) result[key] = v;
+  }
+  if (!Object.keys(result).length) throw new Error('Kein gültiges Text-Preset.');
+  return result;
+}

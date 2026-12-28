@@ -64,6 +64,7 @@ export function build() {
   const parts = [
     `Third-party notices for LZ Loops\n${'='.repeat(32)}\n\nffmpeg: folder ffmpeg/ (LGPL-3.0-or-later, no GPL parts; source offer in ffmpeg/SOURCE.txt).`,
     NOISE,
+    `Worship Lyrics (web/scroll-lyrics.mjs)\nhttps://github.com/JoshNassar94/propresenter-lyrics\n\n${readFileSync(join(ROOT, 'licenses', 'propresenter-lyrics.txt'), 'utf8').trim()}`,
     `Public Sans (web/fonts/)\nhttps://github.com/uswds/public-sans\n\n${readFileSync(join(ROOT, 'web', 'fonts', 'OFL.txt'), 'utf8').trim()}`,
     `Poppins Bold (web/fonts/Poppins-Bold.ttf)\nhttps://github.com/itfoundry/Poppins\n\n${readFileSync(join(ROOT, 'web', 'fonts', 'Poppins-OFL.txt'), 'utf8').trim()}`,
     `DejaVu Sans Bold (web/fonts/DejaVuSans-Bold.ttf)\nhttps://dejavu-fonts.github.io/\n\n${readFileSync(join(ROOT, 'web', 'fonts', 'DejaVu-LICENSE.txt'), 'utf8').trim()}`,

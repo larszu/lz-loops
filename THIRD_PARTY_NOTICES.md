@@ -4,6 +4,7 @@ Die Installer liefern die vollständigen Lizenztexte als `legal/THIRD_PARTY_NOTI
 
 | Teil | Herkunft | Lizenz |
 |---|---|---|
+| Scrollansichten in `web/scroll-lyrics.mjs` | [Worship Lyrics von Josh Nassar](https://github.com/JoshNassar94/propresenter-lyrics) | MIT, siehe `licenses/propresenter-lyrics.txt` |
 | 4D-Simplex-Rauschen in `web/looks.js` (`snoise`, `grad4`, `permute`, `taylorInvSqrt`) | Ian McEwan, Stefan Gustavson, Ashima Arts – github.com/stegu/webgl-noise | MIT |
 | Public Sans (`web/fonts/`) | USWDS | SIL Open Font License 1.1, siehe `web/fonts/OFL.txt` |
 | Poppins Bold (`web/fonts/Poppins-Bold.ttf`) | Indian Type Foundry / The Poppins Project Authors | SIL Open Font License 1.1, siehe `web/fonts/Poppins-OFL.txt` |

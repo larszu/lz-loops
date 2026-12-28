@@ -1,3 +1,4 @@
+import { createScroller, ease, scrollAt, scrollStyle, views } from './scroll-lyrics.mjs';
 import { predictor, setLead, leadLabel } from './anticipation.mjs';
 import { makeFollower, lineAt, ltcPosition, referenceLanguage } from './follow.mjs';
 import { LtcReader } from './ltc.mjs';
@@ -35,6 +36,55 @@ export function setupLive({
     save = $('#live-save'),
     audio = $('#audio');
   const bus = createBus(api);
+  const view = $('#live-view');
+  for (const [value, name] of views) view.add(new Option(name, value));
+  const scroller = createScroller(renderClip);
+  let animation, liveCtx, focus = -1;
+  function liveStyle() {
+    const style = scrollStyle(layer?.style || {});
+    if (view.value) style.lyricsView = view.value;
+    return style;
+  }
+  function paint(row, i) {
+    cancelAnimationFrame(animation);
+    if (!row?.text) {
+      focus = -1;
+      return bus.show(null);
+    }
+    if (!liveCtx) {
+      const canvas = document.createElement('canvas');
+      canvas.width = 1920;
+      canvas.height = 1080;
+      liveCtx = canvas.getContext('2d');
+    }
+    const style = liveStyle();
+    if (i < 0 || style.lyricsView === 'single') {
+      focus = -1;
+      liveCtx.clearRect(0, 0, 1920, 1080);
+      renderClip(liveCtx, 1920, 1080, layer || fallback, row, 0);
+      return bus.show(liveCtx);
+    }
+
+    // Bei spontanen Einsätzen ab der gerade sichtbaren Position weiterfahren.
+    // Große Sprünge direkt zeigen, ohne die halbe Strophe durchlaufen zu lassen.
+    const from = focus >= 0 && Math.abs(focus - i) <= 3 ? focus : i;
+    const start = performance.now();
+    const track = layer || { type: 'text', style: TEXT_STYLE };
+    function frame(now) {
+      const progress = style.scrollMs && from !== i ? ease((now - start) / style.scrollMs) : 1;
+      focus = from + (i - from) * progress;
+      liveCtx.clearRect(0, 0, 1920, 1080);
+      liveCtx.globalAlpha = (track.opacity ?? 100) / 100;
+      scroller.draw(liveCtx, track, { rows, position: focus, style });
+      liveCtx.globalAlpha = 1;
+      bus.show(liveCtx);
+      if (progress < 1) animation = requestAnimationFrame(frame);
+    }
+    frame(start);
+  }
+  view.onchange = () => {
+    if (index >= 0) paint(rows[index], index);
+  };
   const advance = $('#advance'),
     prediction = $('#prediction'),
     useRef = $('#use-reference');
@@ -88,13 +138,7 @@ export function setupLive({
     index = i;
     jump.value = String(i);
     $('#live-text').textContent = text || '…';
-    if (!text) return bus.show(null);
-    const canvas = document.createElement('canvas');
-    canvas.width = 1920;
-    canvas.height = 1080;
-    const ctx = canvas.getContext('2d');
-    renderClip(ctx, 1920, 1080, layer || fallback, row, 0);
-    bus.show(ctx);
+    paint(row, i);
   }
   function resetRows() {
     const p = project(),
@@ -148,7 +192,7 @@ export function setupLive({
     const preferred = options.find((l) => l.visible && l.id === selected())?.id;
     if ([...source.options].some((o) => o.value === keep)) source.value = keep;
     else if (preferred) source.value = preferred;
-    $('#live-source-label').hidden = free;
+    $('#live-source-label').hidden = $('#live-view-label').hidden = free;
     $('#live-mic-label').hidden = $('#live-channel-label').hidden = meter.hidden = internal;
     $('#live-language-label').hidden = $('#live-model-label').hidden = internal || ltc;
     $('#live-clock-label').hidden = !internal;
@@ -185,6 +229,7 @@ export function setupLive({
     custom.value = p.liveLines || '';
     clock.value = secToTc(position(), p.startTc, p.tcRate);
     mode.value = 'follow';
+    view.value = '';
     configure();
     dialog.showModal();
     devices().catch(() => say('Eingänge nicht verfügbar.'));
@@ -266,11 +311,14 @@ export function setupLive({
   dialog.onclose = () => {
     stop();
     bus.close();
+    scroller.clear();
+    liveCtx = null;
   };
   window.addEventListener('pagehide', () => stop(), { capture: true });
   function timed(s, sec, tc) {
     if (performance.now() < s.manualUntil) return;
-    const i = lineAt(shifted, sec);
+    const style = liveStyle();
+    const i = style.lyricsView === 'single' ? lineAt(shifted, sec) : (scrollAt(shifted, sec, style)?.index ?? -1);
     show(i);
     say(tc + ' · ' + (i < 0 ? 'Pause' : 'Zeile ' + (i + 1) + ' / ' + rows.length));
   }

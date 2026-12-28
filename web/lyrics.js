@@ -1,4 +1,5 @@
 import './ui.js';
+import { createScroller, scrolls, scrollStyle, scrollDefaults, scrollFields, orderedRows, scrollAt, views } from './scroll-lyrics.mjs';
 import { setLead, leadLabel } from './anticipation.mjs';
 import { trainRecording } from './listen.mjs';
 import { setupSpeech } from './speech.js';
@@ -7,7 +8,7 @@ import { savedSource } from './create.js';
 // Herkunft: Lyrics Studio (resolume-lyrics). Neu hier: Loops aus dem Studio als Hintergrund,
 // Bilder werden im Browser zusammengesetzt und über den lokalen Server an ffmpeg gegeben.
 import { findeVerweisImText, folien } from './bibel.mjs';
-import { fpsInfo, tcToFrames, framesToTc, TC_PATTERN, readText, splitText, stripPunct, clipAlpha } from './lyrics-core.mjs';
+import { readLook, fpsInfo, tcToFrames, framesToTc, TC_PATTERN, readText, splitText, stripPunct, clipAlpha } from './lyrics-core.mjs';
 import { Renderer } from './renderer.js';
 import { drawText, textKey, frameCount, decodeCode, encodeCode, sanitize, defaultState, lookDefaults } from './state.js';
 import { LOOKS, PALETTES } from './looks.js';
@@ -132,7 +133,7 @@ function afterLoad(save = true) {
   if (!P.layers.find((l) => l.id === sel.layer)) sel.layer = P.layers[0]?.id;
   if (sel.clip && !findClip(sel.clip)) sel.clip = null;
   $('#pname').value = P.name || '';
-  sizePreview(); loadFonts(); clipCache.clear(); changed(true, save);
+  sizePreview(); loadFonts(); clearPreviewCache(); changed(true, save);
 }
 const layerById = (id) => P.layers.find((l) => l.id === id);
 function findClip(id) { for (const l of P.layers) { const c = l.clips.find((c) => c.id === id); if (c) return [l, c]; } return null; }
@@ -147,7 +148,7 @@ const imgCache = new Map();
 function getImg(src) {
   if (!src) return null;
   let i = imgCache.get(src);
-  if (!i) { i = new Image(); i.onload = () => { clipCache.clear(); drawPreview(); }; i.src = src; imgCache.set(src, i); }
+  if (!i) { i = new Image(); i.onload = () => { clearPreviewCache(); drawPreview(); }; i.src = src; imgCache.set(src, i); }
   return i.complete && i.naturalWidth ? i : null;
 }
 const styleOf = (l, c) => ({ ...l.style, ...(c.style || {}) });
@@ -262,6 +263,12 @@ function renderClip(ctx, W, H, layer, clip, tt) {
 // ======================================================================= Vorschau
 const pv = $('#pv'), pctx = pv.getContext('2d');
 const clipCache = new Map();
+const previewScroll = createScroller(renderClip);
+const scrollHits = new Map();
+function clearPreviewCache() {
+  clipCache.clear();
+  previewScroll.clear();
+}
 let pvBg = 'checker', pvBgImg = null;
 function sizePreview() {
   const box = $('#pvBox'), bw = box.clientWidth - 20, bh = box.clientHeight - 20;
@@ -270,7 +277,7 @@ function sizePreview() {
   pv.style.width = Math.round(P.width*s)+'px';
   pv.style.height = Math.round(P.height*s)+'px';
   pv.width = Math.max(2, Math.round(P.width*s*ratio)); pv.height = Math.max(2, Math.round(P.height*s*ratio));
-  clipCache.clear();
+  clearPreviewCache();
 }
 function cachedClip(l, c) {
   const key = c.id + '|' + pv.width + '|' + JSON.stringify(styleOf(l, c)) + '|' + (c.text || '');
@@ -282,18 +289,29 @@ function cachedClip(l, c) {
 const loopTmp = { oc: null };
 function drawPreview() {
   if(playing && tab==='song' && !movingText && !drag && !document.activeElement?.matches('#insp textarea,#insp input,#insp select')){
-    const l=currentText(), active=l?.clips.find(c=>t>=c.start&&t<c.end);
+    const l = currentText();
+    const active = scrolls(l) ? orderedRows(l).findLast(c => t >= c.start && t < c.end)
+      : l?.clips.find(c => t >= c.start && t < c.end);
     if(active && active.id!==sel.clip && $('#songText')){
       sel={layer:l.id,clip:active.id};renderInspector();
     }
   }
   const W = pv.width, H = pv.height;
+  scrollHits.clear();
   pctx.clearRect(0, 0, W, H);
   if (pvBg === 'checker') { const s = 12; for (let y = 0; y < H; y += s) for (let x = 0; x < W; x += s) { pctx.fillStyle = ((x + y) / s) % 2 ? '#2a2a2a' : '#3a3a3a'; pctx.fillRect(x, y, s, s); } }
   else if (pvBg === 'img' && pvBgImg) pctx.drawImage(pvBgImg, 0, 0, W, H);
   else { pctx.fillStyle = pvBg; pctx.fillRect(0, 0, W, H); }
   for (let i = P.layers.length - 1; i >= 0; i--) {
     const l = P.layers[i]; if (!l.visible) continue;
+    if (scrolls(l)) {
+      const frame = scrollAt(orderedRows(l), t, scrollStyle(l.style));
+      if (frame) {
+        pctx.globalAlpha = frame.alpha * l.opacity / 100;
+        scrollHits.set(l, previewScroll.draw(pctx, l, frame));
+      }
+      continue;
+    }
     for (const c of l.clips) if (t >= c.start && t < c.end) {
       pctx.globalAlpha = clipAlpha(c, t) * l.opacity / 100;
       if (isLoop(l, c)) {
@@ -559,6 +577,36 @@ const TEXT_FIELDS = [
   ['h', 'Hintergrund-Box'], ['box', 'Box', 'check'], ['boxColor', 'Boxfarbe', 'color'], ['boxOpacity', 'Deckkraft %', 'range', 0, 100, 1],
   ['boxPad', 'Innenabstand', 'range', 0, 100, 1], ['boxRadius', 'Rundung', 'range', 0, 100, 1],
 ];
+function lookButtons(target, base = null) {
+  // Bewegungen gehören zur gesamten Spur, auch wenn ein Clip eigene Schriftwerte hat.
+  const fields = base ? TEXT_FIELDS : [...TEXT_FIELDS, ...scrollFields];
+  const bar = document.createElement('div');
+  bar.className = 'reihe';
+  bar.append(button('Preset speichern', () => {
+    const lyricsLook = readLook({ lyricsLook: { ...(base || scrollDefaults), ...target } }, fields);
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([JSON.stringify({ lyricsLook }, null, 2)], { type: 'application/json' }));
+    a.download = 'Textstil.json';
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 30000);
+  }), button('Preset laden', () => {
+    const input = document.createElement('input');
+    input.type = 'file';
+    input.accept = '.json';
+    input.onchange = async () => {
+      try {
+        const data = JSON.parse(await input.files[0].text());
+        const look = readLook(data, fields);
+        commit();
+        Object.assign(target, look);
+        changed(true);
+        if (data.res) toast('Textstil übernommen. Eigene Schriftdateien bei Bedarf neu laden.');
+      } catch (e) { note('Preset laden', e.message); }
+    };
+    input.click();
+  }));
+  return bar;
+}
 // letzte Spalte: nur bei diesen Arten zeigen
 const BG_FIELDS = [
   ['h', 'Hintergrund'], ['bgType', 'Art', 'select', ['color', 'gradient', 'image', 'loop'], ['Farbe', 'Verlauf', 'Bild', 'Loop']],
@@ -651,7 +699,7 @@ async function loadFonts() {
     if ([...document.fonts].some((x) => x.family === f.family || x.family === '"' + f.family + '"')) continue;
     try { const ff = new FontFace(f.family, 'url(' + f.data + ')'); await ff.load(); document.fonts.add(ff); } catch (e) { console.warn(e); }
   }
-  fontDatalist(); clipCache.clear(); drawPreview();
+  fontDatalist(); clearPreviewCache(); drawPreview();
 }
 async function ensureFontsUsed() {
   const fams = new Set();
@@ -711,6 +759,39 @@ function applySongStyle(l, c, patch) {
     for (const other of l.clips) if (other.style) for (const k of Object.keys(patch)) delete other.style[k];
   }
 }
+function scrollControls(box, layer) {
+  const values = scrollStyle(layer.style);
+  const picker = selRow('Lyrics-Ansicht', values.lyricsView, views, value => {
+    commit();
+    layer.style.lyricsView = value;
+    changed(true);
+  });
+  picker.querySelector('select').id = 'lyrics-view';
+  picker.querySelector('label').htmlFor = 'lyrics-view';
+  box.append(picker);
+  if (!scrolls(layer)) return;
+  const details = document.createElement('details');
+  details.className = 'scroll-options';
+  details.open = scrollOptionsOpen;
+  details.ontoggle = () => { if (details.isConnected) scrollOptionsOpen = details.open; };
+  const summary = document.createElement('summary');
+  summary.textContent = 'Zeilen und Bewegung';
+  details.append(summary);
+  for (const def of scrollFields.slice(1)) {
+    if (values.lyricsView === 'tunnel' && def[0].startsWith('above')) continue;
+    let adjusting = false;
+    details.append(field(values, def, (k, v, final) => {
+      if (!adjusting) commit();
+      adjusting = true;
+      layer.style[k] = scrollStyle({ [k]: v })[k];
+      if (final) changed(true);
+      else { drawPreview(); persist(); }
+    }));
+  }
+  details.append(hint('Gilt für die ganze Spur. Kurze Pausen werden überbrückt. Klicke im Bild auf eine Nachbarzeile, um dorthin zu springen.'));
+  box.append(details);
+}
+let scrollOptionsOpen = false;
 function songPanel(box) {
   const l = currentText();
   const clips = l ? [...l.clips].sort((a, b) => a.start - b.start) : [];
@@ -766,6 +847,7 @@ function songPanel(box) {
     (i) => focusSong(l, clips[i]),
   );
   group(prev, jump, next);
+  scrollControls(box, l);
   const nav = document.createElement('div');
   nav.className = 'song-parts';
   for (const [i, v] of clips.entries()) {
@@ -987,21 +1069,19 @@ function targetText(e) {
   const rect = pv.getBoundingClientRect(),
     x = ((e.clientX - rect.left) * pv.width) / rect.width,
     y = ((e.clientY - rect.top) * pv.height) / rect.height;
-  for (const l of P.layers)
-    if (l.visible && l.type === 'text')
-      for (const c of [...l.clips].reverse()) {
-        const b = clipCache.get(c.id)?.bounds;
-        if (
-          t >= c.start &&
-          t < c.end &&
-          b &&
-          x >= b.left - 6 &&
-          x <= b.right + 6 &&
-          y >= b.top - 6 &&
-          y <= b.bottom + 6
-        )
-          return { l, c, b, rect };
-      }
+  for (const l of P.layers) {
+    if (!l.visible || l.type !== 'text') continue;
+    if (scrolls(l)) {
+      const b = scrollHits.get(l)?.findLast(b => x >= b.left - 6 && x <= b.right + 6 && y >= b.top - 6 && y <= b.bottom + 6);
+      if (b) return { l, c: b.clip, b, rect, jump: t < b.clip.start || t >= b.clip.end };
+      continue;
+    }
+    for (const c of [...l.clips].reverse()) {
+      const b = clipCache.get(c.id)?.bounds;
+      if (t >= c.start && t < c.end && b && x >= b.left - 6 && x <= b.right + 6 &&
+          y >= b.top - 6 && y <= b.bottom + 6) return { l, c, b, rect };
+    }
+  }
 }
 pv.onpointerdown = (e) => {
   if (e.button !== 0 || movingText) return;
@@ -1009,6 +1089,7 @@ pv.onpointerdown = (e) => {
   if (!target) return;
   if (playing) play();
   const { l, c } = target;
+  if (target.jump) return focusSong(l, c);
   focusSong(l, c, false);
   movingText = { ...target, x: e.clientX, y: e.clientY, st: styleOf(l, c) };
   pv.setPointerCapture(e.pointerId);
@@ -1016,7 +1097,8 @@ pv.onpointerdown = (e) => {
 };
 pv.onpointermove = (e) => {
   if (!movingText) {
-    pv.style.cursor = targetText(e) ? 'grab' : 'default';
+    const hit = targetText(e);
+    pv.style.cursor = hit?.jump ? 'pointer' : hit ? 'grab' : 'default';
     return;
   }
   const { l, c, b, rect, st, x, y } = movingText;
@@ -1121,6 +1203,10 @@ function renderInspector() {
     box.append(field(l, ['opacity', 'Ebenen-Deckkraft %', 'range', 0, 100, 1], (k, v, f) => set(l, k, v, f)));
     box.append(numRow('Fade-In Standard (s)', l.style.fadeIn, 0.05, (v) => set(l.style, 'fadeIn', v, true)));
     box.append(numRow('Fade-Out Standard (s)', l.style.fadeOut, 0.05, (v) => set(l.style, 'fadeOut', v, true)));
+    if (l.type === 'text') {
+      scrollControls(box, l);
+      box.append(lookButtons(l.style));
+    }
     for (const d of (l.type === 'text' ? TEXT_FIELDS : visibleFields(BG_FIELDS, l.style))) box.append(field(l.style, d, (k, v, f) => set(l.style, k, v, f)));
     const r = document.createElement('div'); r.className = 'row';
     r.append(button('Clip-Stile zurücksetzen', () => { commit(); l.clips.forEach((c) => delete c.style); changed(true); }),
@@ -1152,6 +1238,7 @@ function renderInspector() {
     box.append(document.createElement('hr'), own);
     if (c.style || l.type === 'bg') {
       if (!c.style) c.style = {};
+      if (l.type === 'text') box.append(lookButtons(c.style, l.style));
       for (const d of (l.type === 'text' ? TEXT_FIELDS : visibleFields(BG_FIELDS, styleOf(l, c)))) box.append(field(c.style, d, (k, v, fin) => set(c.style, k, v, fin), l.style));
     }
   }
@@ -1449,6 +1536,8 @@ $('#exGo').onclick = async () => {
     const W = P.width, H = P.height, fps = P.fps, n = st.frames;
     const oc = new OffscreenCanvas(W, H), ctx = oc.getContext('2d', { willReadFrequently: true });
     const loopCv = new OffscreenCanvas(W, H), loopCtx = loopCv.getContext('2d');
+    const exportScroll = createScroller(renderClip);
+    const scrollTracks = new Map(layers.filter(scrolls).map(l => [l, { rows: orderedRows(l), style: scrollStyle(l.style) }]));
     const full = new Map(); // Clip in voller Größe, nur solange er aktiv ist
     const fullClip = (l, c) => {
       const key = c.id + '|' + JSON.stringify(styleOf(l, c)) + '|' + (c.text || '');
@@ -1484,17 +1573,26 @@ $('#exGo').onclick = async () => {
         if (exporting.cancel) throw new Error('abgebrochen');
         const tt = i / fps;
         const active = [];
-        for (const l of bottomUp) for (const c of l.clips) {
-          if (c.start <= tt && tt < c.end) { const a = Math.round(clipAlpha(c, tt) * l.opacity / 100 * 1000) / 1000; if (a > 0) active.push([l, c, a]); }
+        for (const l of bottomUp) {
+          const track = scrollTracks.get(l);
+          if (track) {
+            const frame = scrollAt(track.rows, tt, track.style);
+            if (frame?.alpha > 0) active.push([l, track.rows[frame.index], frame.alpha * l.opacity / 100, frame]);
+            continue;
+          }
+          for (const c of l.clips) {
+            if (c.start <= tt && tt < c.end) { const a = Math.round(clipAlpha(c, tt) * l.opacity / 100 * 1000) / 1000; if (a > 0) active.push([l, c, a]); }
+          }
         }
         const anim = active.some(([l, c]) => isLoop(l, c));
-        const fkey = anim ? null : active.map(([, c, a]) => c.id + ':' + a).join('|');
+        const fkey = anim ? null : active.map(([, c, a, frame]) => [c.id, a, frame?.position].join(':')).join('|');
         if (i > 0 && fkey !== null && fkey === prevKey) { pending++; continue; }
         await flush();
         ctx.clearRect(0, 0, W, H);
-        for (const [l, c, a] of active) {
+        for (const [l, c, a, frame] of active) {
           ctx.globalAlpha = a;
-          if (isLoop(l, c)) { loopCtx.clearRect(0, 0, W, H); renderClip(loopCtx, W, H, l, c, tt); ctx.drawImage(loopCv, 0, 0); }
+          if (frame) exportScroll.draw(ctx, l, frame);
+          else if (isLoop(l, c)) { loopCtx.clearRect(0, 0, W, H); renderClip(loopCtx, W, H, l, c, tt); ctx.drawImage(loopCv, 0, 0); }
           else ctx.drawImage(fullClip(l, c), 0, 0);
         }
         ctx.globalAlpha = 1;

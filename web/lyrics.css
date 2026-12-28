@@ -164,3 +164,7 @@ body.lyrics { --tl-h: 300px; }
 .ly-lead output {font-variant-numeric:tabular-nums;color:var(--text-strong)}
 .ly-lead input[type=range] {width:100%;margin:0;grid-column:1/-1;cursor:pointer}
 #prediction {font-size:.82rem;margin:6px 0;color:var(--text-strong)}
+
+.scroll-options { margin: 4px 0 12px; font-size: .8125rem; }
+.scroll-options summary { cursor: pointer; color: var(--text-strong); font-weight: 600; padding: 6px 0; }
+.scroll-options[open] summary { margin-bottom: 6px; }

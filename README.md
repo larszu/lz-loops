@@ -87,6 +87,20 @@ In der Desktop-App oder bei laufendem lokalem Server öffnet **Lyrics** ein zwei
 
 **System prüfen** zeigt verfügbare Formate und optionale Programme an. Für den YouTube-Import werden yt-dlp und Deno benötigt, für Texterkennung Tesseract mit passendem Sprachpaket. Verwende nur Inhalte, für die du die nötigen Rechte hast. Den Datenordner im Browserbetrieb kannst du über `LZ_LOOPS_LYRICS_DATA` einstellen.
 
+## Rollende Lyrics
+
+Unter **Lyrics → Song bearbeiten → Lyrics-Ansicht** oder bei einer Textebene unter **Ebene** wählst du die Darstellung für die ganze Spur. Für den Einstieg eine LRC-Datei importieren oder mit **Audio-Timing** eine Zeile pro Phrase anlegen. Starte die Wiedergabe mit der Leertaste.
+
+- **Scrollen · Spotify** hebt die aktuelle Zeile hervor. Vorige Zeilen verblassen nach oben, die nächsten stehen schon darunter. Ein Klick auf eine Nachbarzeile im Bild springt zu ihrem Einsatz.
+- **Raum** versetzt die Zeilen seitlich und in der Tiefe. Im **Zoom-Tunnel** kommen die nächsten Zeilen aus der Ferne nach vorn.
+- **Einzeltext** bleibt der Standard. Bestehende Projekte behalten ihre Darstellung.
+
+**Zeilen und Bewegung** regelt die Anzahl und Deckkraft der Nachbarzeilen, Abstand, Übergangsdauer und Unschärfe. Kurze Lücken bis 350 ms werden zunächst überbrückt. Setze **Pausen bis (ms)** auf 0, um jede Lücke zu zeigen. Bei direkt aufeinanderfolgenden Zeilen ersetzt die Bewegung die einzelnen Fades. Bei Überlappungen hat der jüngste Einsatz Vorrang.
+
+Die Ansicht wird im Projekt und im Ebenen-Preset gespeichert. Sie gilt für die Vorschau, die Videoausgabe und PNG-Sequenzen. Einzelne Clip-PNGs enthalten weiterhin nur den jeweiligen Clip. Für einen transparenten Export den Hintergrund ausblenden. Unter **Live → Lyrics-Ansicht** kannst du die Ansicht für die Ausgabe ändern, auch bei manuell eingegebenem Originaltext oder der Warteschlange. Bei freien Live-Untertiteln erscheint nur der aktuell erkannte Text.
+
+Die Ansichten basieren auf [Worship Lyrics von Josh Nassar](https://github.com/JoshNassar94/propresenter-lyrics) und laufen lokal mit den Texten aus LZ Loops. Sie benötigen weder ProPresenter noch einen Spotify-Zugang.
+
 ## Zum Mitsingen
 
 Unter **Lyrics → Audio laden → Audio-Timing** mit der Einteilung **Mitsingen · ganze Phrasen** erkennt ein lokales Whisper zusammenhängende Phrasen. Die Automatik berücksichtigt Pausen, Zeichensetzung, Wortgruppen, wiederkehrende Zeilen und die eingestellte Länge. Identische Zeilen können als Refrain erkannt werden. Die Abschnitte sind Vorschläge. Gesang, Chöre und Instrumentalpassagen können die Erkennung verfälschen. Wenn der Wortlaut feststeht, als Textquelle **Text einfügen** wählen und eine Phrase pro Zeile einfügen. Standardmäßig erscheinen die Zeilen 600 ms vor dem Einsatz. Über **Untertitel · kurz** bleibt die kürzere Aufteilung verfügbar.
