@@ -1,5 +1,7 @@
 # LZ Loops
 
+[Produktseite](https://loops.zumpelars.de/) · [Downloads](https://loops.zumpelars.de/#download) · Derzeit kostenlos. Eine Pro-Version ist geplant.
+
 **Nahtlose, abstrakte Motion-Loops für Gottesdienst, Bühne und LED-Wand: im Browser gestalten, in genau der Größe des Bildschirms rendern.** Für ProPresenter, Resolume und jeden Medienserver. Dazu ein Lyrics-Editor für Liedtexte mit Timeline, Audio-Timing, Live-Ausgabe und Key/Fill.
 
 Für Technik- und Medienteams in Gemeinden, Veranstaltungen und Theater, die Hintergründe und Liedtexte selbst erstellen und abspielen.
