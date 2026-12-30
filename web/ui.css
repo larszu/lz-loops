@@ -357,7 +357,7 @@ summary {
   border-color: var(--focus);
 }
 /* Only the content scrolls. A short viewport lets the footer scroll too. */
-dialog:is(.workspace, .ly-dialog, #code-dialog, #lizenz-dialog) {
+dialog:is(.workspace, .ly-dialog, #code-dialog, #lizenz-dialog, #update-dialog) {
   --pad: clamp(14px, 2.4vw, 24px);
   padding: 0;
   overflow: hidden;
@@ -742,6 +742,20 @@ a.btn {
   align-items: center;
   justify-content: center;
   text-decoration: none;
+}
+#update-dialog {
+  width: 520px;
+  overflow-wrap: anywhere;
+}
+#update-release {
+  border-block: 1px solid var(--line);
+}
+#update-notes {
+  white-space: pre-wrap;
+  line-height: 1.5;
+}
+#update-status {
+  color: var(--text-strong);
 }
 .lizenz-knopf[data-edition='pro'] {
   color: var(--accent);

@@ -5,6 +5,14 @@ const signed = Boolean(process.env.CSC_LINK);
 // Intentionally NOT enabled by release.yml. This is an internal paid-preview candidate only.
 const licenseMode = process.env.LZ_LOOPS_PAID_PREVIEW === '1' ? 'paid-preview' : 'legacy';
 if (licenseMode==='paid-preview' && process.env.GITHUB_WORKFLOW==='release') throw Error('Interner Paid-Preview ist kein veröffentlichter Verkaufs-Bau.');
+const { LZ_LOOPS_UPDATE_ORIGIN: origin, LZ_LOOPS_UPDATE_PUBLIC_KEY: key } = process.env;
+let updateMetadata = {};
+if (origin !== undefined || key !== undefined) {
+  if (process.env.GITHUB_WORKFLOW === 'release') throw Error('Update-Testbau ist kein öffentlicher Release.');
+  const lzUpdates = { origin, key, mode: licenseMode === 'paid-preview' ? 'protected' : 'public' };
+  require('./electron/update-source.cjs').updateTrust(lzUpdates);
+  updateMetadata = { lzUpdates };
+}
 const { existsSync } = require('node:fs');
 const path = require('node:path');
 
@@ -48,7 +56,7 @@ const basis = {
   copyright: `Copyright © ${new Date().getFullYear()} Lars Zumpe`,
   directories: { output: 'release', buildResources: 'build' },
   files: ['electron/**/*', 'web/**/*', 'package.json'],
-  extraMetadata: { type: 'commonjs', main: 'electron/main.cjs', lzLicenseMode: licenseMode },
+  extraMetadata: { type: 'commonjs', main: 'electron/main.cjs', lzLicenseMode: licenseMode, ...updateMetadata },
   npmRebuild: false,
   afterPack,
   mac: {

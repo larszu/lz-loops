@@ -20,6 +20,7 @@ if (!app.requestSingleInstanceLock()) app.quit();
 
 let win = null;
 let base = '';
+let updatesEnabled = false;
 
 function createWindow() {
   win = new BrowserWindow({
@@ -27,7 +28,10 @@ function createWindow() {
     backgroundColor: '#1E1F23',
     title: 'LZ Loops',
     autoHideMenuBar: true,
-    webPreferences: { contextIsolation: true, sandbox: true },
+    webPreferences: {
+      contextIsolation: true, sandbox: true,
+      ...(updatesEnabled ? { preload: path.join(__dirname, 'update-preload.cjs') } : {}),
+    },
   });
   win.webContents.setWindowOpenHandler(({ url }) => {
     if (url === base + 'lyrics.html') {
@@ -131,6 +135,8 @@ app.whenReady().then(() => {
   });
   server.listen(port, '127.0.0.1');
   app.on('activate', () => { if (!win && base) createWindow(); });
+  const { lzUpdates } = require('../package.json');
+  if (lzUpdates) updatesEnabled = require('./update-ipc.cjs').setupUpdates(lzUpdates, server, () => win, () => base);
 });
 
 app.on('window-all-closed', () => { if (process.platform !== 'darwin') app.quit(); });

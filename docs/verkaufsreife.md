@@ -25,7 +25,7 @@ Bewertung der ausgelieferten Teile:
 
 ## Update-Kanal
 
-Die App hat keinen eingebauten Updater (`electron-updater` ist nicht eingebunden). `electron-builder.cjs` trägt `publish` auf GitHub-Releases (`larszu/lz-loops`) ein, und `release.yml` lädt `latest*.yml` und Blockmaps mit hoch; ein späterer Updater fände die Releases damit. Heute lädt der Nutzer neue Versionen selbst von der Release-Seite und installiert sie über die alte.
+Öffentliche Builds werden weiter manuell von der Release-Seite aktualisiert. Die vorhandenen Blockmaps und YAML-Dateien enthalten keine vertrauenswürdige Signatur des Veröffentlichungstermins. Für interne Desktop-Tests gibt es eine [abschaltbare Suche mit signiertem Katalog](update-pruefung.md). Sie ist ohne fest eingebauten Dienst und öffentlichen Update-Schlüssel inaktiv. Eine geprüfte Datei lässt sich im Download-Ordner anzeigen. Die Installation bleibt manuell. Produktionssignierung, Freigabe und Plattformabnahme stehen aus.
 
 Designs und Lizenz liegen im `localStorage` des Studios, gebunden an den Ursprung `http://127.0.0.1:<port>`. `electron/main.cjs` merkt sich den Port in `userData/studio-port` und nimmt ihn beim nächsten Start wieder. Ist er belegt, startet das Studio auf einem anderen Port und zeigt dann leere Designs und Free, bis der alte Port wieder frei ist. Lyrics-Projekte liegen als Dateien unter `Dokumente/LZ Loops/Lyrics` und sind davon nicht betroffen.
 

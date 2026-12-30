@@ -1,5 +1,6 @@
 // One control per action. Compact layouts move the secondary toolbar into
 // the browser's top layer, retaining focus handling, shortcuts and listeners.
+import { setupUpdates } from './updates.js';
 const $ = (selector) => document.querySelector(selector);
 const paths = {
   close: 'M6 6l12 12M18 6L6 18',
@@ -53,6 +54,7 @@ function prepareDialog(dialog) {
     if (e.newState === 'open') body.scrollTop = 0;
   });
 }
+const updates = setupUpdates();
 for (const dialog of document.querySelectorAll('dialog')) prepareDialog(dialog);
 
 function compactTools(toolbar, items, label, query) {
@@ -102,9 +104,9 @@ compactTools(
   bar,
   lyrics
     ? [$('#bNew'), $('#bOpen'), $('.kopf-aktionen a'), $('#bSys'), $('#conn'), $('.segment')]
-    : [$('#code-kopieren'), $('#code-einfuegen'), $('#lizenz'), $('.segment')],
+    : [$('#code-kopieren'), $('#code-einfuegen'), $('#lizenz'), updates, $('.segment')].filter(Boolean),
   'Mehr',
-  '(max-width: 1150px)',
+  updates ? '(max-width: 1330px)' : '(max-width: 1150px)',
 );
 for (const button of document.querySelectorAll('[data-step]')) {
   button.prepend(icon(button.dataset.step));
