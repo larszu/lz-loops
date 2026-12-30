@@ -69,6 +69,42 @@ try {
   await page.goto(`http://127.0.0.1:${PORT}/`);
   await page.waitForTimeout(1500);
 
+  // Pause gibt die GPU für den Lyrics-Editor frei. Bei Änderungen weiter zeichnen.
+  await page.evaluate(async () => {
+    const { Renderer } = await import('./renderer.js');
+    const original = Renderer.prototype.draw;
+    let draws = 0;
+    Renderer.prototype.draw = function (...args) {
+      if (this.gl.canvas.id === 'vorschau') draws++;
+      return original.apply(this, args);
+    };
+    const frames = async () => {
+      for (let i = 0; i < 4; i++) await new Promise(requestAnimationFrame);
+    };
+    try {
+      const play = document.querySelector('#play');
+      const phase = document.querySelector('#phase');
+      play.click();
+      await frames();
+      draws = 0;
+      await frames();
+      if (draws) throw Error('Pausierte Vorschau zeichnet weiter');
+      phase.value = '0.5';
+      phase.dispatchEvent(new Event('input'));
+      await frames();
+      if (!draws || play.getAttribute('aria-label') !== 'Abspielen') throw Error('Position in Pause nicht aktualisiert');
+      draws = 0;
+      document.querySelector('[data-look="schleier"]').click();
+      await frames();
+      if (!draws) throw Error('Look in Pause nicht aktualisiert');
+      document.querySelector('[data-look="strom"]').click();
+      play.click();
+      draws = 0;
+      await frames();
+      if (draws < 2) throw Error('Wiedergabe startet nach Pause nicht');
+    } finally { Renderer.prototype.draw = original; }
+  });
+
   // Lizenz: Free ist Standard, der Dialog weist Unsinn ab und schließt mit Esc
   if (await page.textContent('#lizenz') !== 'Free') fail('Lizenzknopf zeigt nicht Free');
   await page.evaluate(() => document.querySelector('#lizenz').click());
