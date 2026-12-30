@@ -18,7 +18,7 @@ let selected = 0,
   handles = new Map(),
   drag;
 const active = () => list[selected];
-export function setupWall(getState) {
+export function setupWall(getState, canOpen) {
   const dlg = $('#wall'),
     map = $('#wall-map'),
     warp = $('#warp'),
@@ -270,6 +270,7 @@ export function setupWall(getState) {
   $('#stop-all').onclick = () => list.forEach(stop);
   $('#wall-close').onclick = () => dlg.close();
   $('#wall-open').onclick = async () => {
+    if (!canOpen()) return;
     const s = getState();
     thumb.width = 600;
     thumb.height = Math.min(1000, Math.max(1, Math.round((600 * s.height) / s.width)));

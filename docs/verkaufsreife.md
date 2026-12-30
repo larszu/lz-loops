@@ -27,7 +27,7 @@ Bewertung der ausgelieferten Teile:
 
 Die App hat keinen eingebauten Updater (`electron-updater` ist nicht eingebunden). `electron-builder.cjs` trägt `publish` auf GitHub-Releases (`larszu/lz-loops`) ein, und `release.yml` lädt `latest*.yml` und Blockmaps mit hoch; ein späterer Updater fände die Releases damit. Heute lädt der Nutzer neue Versionen selbst von der Release-Seite und installiert sie über die alte.
 
-Designs und Lizenz liegen im `localStorage` des Studios, gebunden an den Ursprung `http://127.0.0.1:<port>`. `electron/main.cjs` merkt sich den Port in `userData/studio-port` und nimmt ihn beim nächsten Start wieder. Ist er belegt, startet das Studio auf einem anderen Port und zeigt dann leere Designs und Free, bis der alte Port wieder frei ist. Lyrics-Projekte liegen als Dateien unter `Dokumente/LZ Loops/Lyrics` und sind davon nicht betroffen.
+In der öffentlichen Version liegen Designs und Lizenz im `localStorage` des Studios, gebunden an den Ursprung `http://127.0.0.1:<port>`. `electron/main.cjs` merkt sich den Port in `userData/studio-port` und nimmt ihn beim nächsten Start wieder. Ist er belegt, startet das Studio auf einem anderen Port und zeigt dann leere Designs und Free, bis der alte Port wieder frei ist. Lyrics-Projekte liegen als Dateien unter `Dokumente/LZ Loops/Lyrics` und sind davon nicht betroffen. In der [internen Vorschau](paid-preview.md) bleibt die eingespielte Lizenz bei einem Portwechsel erhalten. Designs bleiben weiterhin an den Browser-Ursprung gebunden.
 
 ## Absturzverhalten
 
@@ -48,4 +48,4 @@ Der Entwurf ersetzt im Installer die bisherige `LICENSE` (Gratis-Nutzungsrecht o
 
 ## Free/Pro
 
-Prüfbibliothek: Vendor-Kopie von `pakete/lizenz-ts` aus larszu/lz-lizenz in `web/lizenz/`, Anbindung `web/lizenz-app.js`, Lizenzdialog in `web/index.html`, Tests `tests/lizenz.test.mjs`. Abgesichert sind laut `katalog/produkte.json` die Pro-Funktionen `export-prores`, `export-hap`, `export-dxv` und `aufloesung-4k-plus` (im Exportdialog des Studios). Offene Pro-Funktionen und Umgehungen (Lyrics-Export, Server-API, Lizenz am Port): [#11](https://github.com/larszu/lz-loops/issues/11).
+Prüfbibliothek: Vendor-Kopie von `pakete/lizenz-ts` aus larszu/lz-lizenz in `web/lizenz/`, Anbindung `web/lizenz-app.js`, Lizenzdialog in `web/index.html`, Tests `tests/lizenz.test.mjs`. Die Lizenzpflicht ist im öffentlichen Katalog ausgeschaltet. Die [interne Vorschau](paid-preview.md) prüft Lizenzdatei, Exportformate, Auflösung und den Zugang zu Lyrics, Videowand und MCP lokal. Die endgültige Aufteilung der Funktionen und die Freigabe für den Verkauf sind offen ([#11](https://github.com/larszu/lz-loops/issues/11)).

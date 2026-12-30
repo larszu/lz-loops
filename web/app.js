@@ -261,7 +261,7 @@ function setMedia(el, name) {
     ? `${name}: Video, ${fmt.format(el.duration || 0)} s. Es läuft im Loop-Takt; Loop-Länge = Videolänge macht es nahtlos.`
     : `${name}: Bild`;
 }
-const updateWall=setupWall(()=>state);
+const updateWall=setupWall(()=>state, () => proZugang('wall', 'Displays'));
 setupCreator(()=>state,(img,id)=>{
   setMedia(img,'Eigener Hintergrund');
   state.artId=id; state.drift=.55; state.source='media'; changed();
@@ -429,7 +429,13 @@ $('#code-laden').onclick = (e) => {
 
 // ---------- Ausgabefenster ----------
 let lyricsWindow;
+function proZugang(funktion, name) {
+  if (!Lizenz.officialPreview() || Lizenz.darfFunktion(funktion)) return true;
+  oeffneLizenz(`${name} ist in dieser Vorschau mit Pro verfügbar. Spiele hier deine Lizenzdatei ein.`);
+  return false;
+}
 $('#lyrics').onclick = () => {
+  if (!proZugang('mitsingen', 'Lyrics')) return;
   localStorage.setItem(STORE, JSON.stringify(state));
   if (!lyricsWindow || lyricsWindow.closed) lyricsWindow = window.open('lyrics.html', 'lz-loops-lyrics');
   lyricsWindow?.focus();
@@ -447,10 +453,6 @@ async function refreshServer() {
     server = r.ok ? await r.json() : null;
   } catch { server = null; }
   $('#lyrics').hidden = !server;
-  $('#lyrics').disabled = Lizenz.officialPreview() && !Lizenz.darfFunktion('mitsingen');
-  $('#wall-open').disabled = Lizenz.officialPreview() && !Lizenz.darfFunktion('wall');
-  $('#lyrics').title = $('#lyrics').disabled ? 'Mit Pro' : '';
-  $('#wall-open').title = $('#wall-open').disabled ? 'Mit Pro' : '';
   const box = $('#formate');
   box.querySelectorAll('label').forEach((l) => l.remove());
   const hint = $('#server-hinweis');
@@ -654,6 +656,22 @@ syncUi();
 
 // ---------- Lizenz ----------
 function zeigeLizenz(meldungText, art) {
+  if (Lizenz.officialPreview()) for (const [selector, feature] of [['#lyrics', 'mitsingen'], ['#wall-open', 'wall']]) {
+    const button = $(selector);
+    const locked = !Lizenz.darfFunktion(feature);
+    button.querySelector('.pro-hinweis')?.remove();
+    if (locked) {
+      const badge = document.createElement('small');
+      badge.className = 'pro-hinweis';
+      badge.textContent = 'Pro';
+      button.append(badge);
+      button.setAttribute('aria-haspopup', 'dialog');
+      button.title = 'Pro-Funktion · Lizenz einspielen';
+    } else {
+      button.removeAttribute('aria-haspopup');
+      button.removeAttribute('title');
+    }
+  }
   const pro = Lizenz.pro();
   const knopf = $('#lizenz');
   knopf.textContent = pro ? 'Pro' : 'Free';
@@ -684,12 +702,17 @@ async function lizenzEinspielen(inhalt) {
 }
 $('#lizenz-kaufen').href = Lizenz.KAUFEN;
 if(Lizenz.officialPreview()) $('#lizenz-kaufen').hidden = true; // Internal preview, never a live checkout.
-$('#lizenz').onclick = () => {
+function oeffneLizenz(hinweis) {
   $('#lizenz-feld').value = '';
   $('#lizenz-datei').value = '';
-  zeigeLizenz();
+  zeigeLizenz(hinweis);
   $('#lizenz-dialog').showModal();
-};
+}
+$('#lizenz').onclick = () => oeffneLizenz();
+$('#lizenz-dialog').addEventListener('close', () => {
+  $('#lizenz-feld').value = '';
+  $('#lizenz-datei').value = '';
+});
 $('#lizenz-datei').onchange = async (e) => {
   const datei = e.target.files?.[0];
   if (datei) await lizenzEinspielen(await datei.text());

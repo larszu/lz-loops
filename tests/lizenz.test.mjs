@@ -54,6 +54,9 @@ test('Lizenzpflicht an: genau die Pro-Funktionen des Katalogs sind gesperrt, ein
   const zu = () => alle.filter((f) => !L.darfFunktion(f));
   assert.equal(KATALOG.pro.length, 12);
   assert.deepEqual(zu(), KATALOG.pro);
+  const fremd = lizenz({ produkt: 'lz-scopes', updatesBis: '2027-12-01' });
+  assert.equal((await L.einspielen(fremd, { speicher: s, schluessel: SCHLUESSEL })).grund, 'produkt');
+  assert.deepEqual(zu(), KATALOG.pro);
   // Abgelaufene Updates schalten nichts frei
   await L.einspielen(lizenz({ produkt: 'lz-loops', ausgestellt: '2025-01-01', updatesBis: '2026-01-01' }), { speicher: s, schluessel: SCHLUESSEL });
   assert.deepEqual(zu(), KATALOG.pro);

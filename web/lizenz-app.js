@@ -36,12 +36,17 @@ async function serverLicense(method = 'GET', body, fetcher = globalThis.fetch) {
 export async function syncOfficial({ speicher = globalThis.localStorage, fetcher = globalThis.fetch } = {}) {
   if (!official) return;
   let state=await serverLicense('GET',undefined,fetcher);
+  if (!state.migrationAllowed) return state;
   const local=speicher?.getItem(SPEICHER);
-  if(local && state.migrationAllowed) state=await serverLicense('POST',{license:local},fetcher); // Server rejects invalid or older files.
+  if(local) state=await serverLicense('POST',{license:local},fetcher); // Server rejects invalid or older files.
   return state;
 }
 export async function removeOfficial({speicher=globalThis.localStorage,fetcher=globalThis.fetch}={}) {
-  if (official) await serverLicense('DELETE',undefined,fetcher);
+  if (official) {
+    // Alte Versionen behalten ihre eigene Kopie. Die Migrationsmarke verhindert einen erneuten Import.
+    await serverLicense('DELETE',undefined,fetcher);
+    return;
+  }
   entfernen({speicher});
 }
 
@@ -113,7 +118,7 @@ export async function einspielen(inhalt, { speicher = globalThis.localStorage, s
   if(official) {
     const state=await serverLicense('POST',{license:String(inhalt).trim()},fetcher);
     const e=state.attempt;
-    if ((e?.gueltig || e?.grund === 'updates-abgelaufen') && !state.behalten) speicher?.setItem(SPEICHER,String(inhalt).trim());
+    // Nur der Server speichert die Lizenz. Keine zusätzliche Käuferkennung pro Browser-Port.
     return state.behalten ? {...e,behalten:true} : e;
   }
   const ergebnis = await pruefe(String(inhalt).trim(), schluessel);

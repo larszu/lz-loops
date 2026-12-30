@@ -60,6 +60,13 @@ test('paid preview is Free without license; actual H.264 and PNG work, direct Pr
       for(const codec of ['prores','hap','hap_q','dxv'])assert.equal((await call(base,'/api/export/start','POST',{width:64,height:36,frames:2,codecs:[codec]})).status,403);
       assert.equal((await call(base,'/api/export/start','POST',{width:2000,height:16,frames:2,codecs:['h264']})).status,403);
       for(const url of ['/lyrics.html','/%6cyrics.html','/LYRICS.HTML','/x/%2e%2e/lyrics.html','/captions.html','/api/lyrics/diag','/api/lyrics/deck/list','/api/displays','/ausgabe.html?wall=x'])assert.equal((await call(base,url)).status,403,url);
+      const lyricsExport = (codec, width = 64) => call(base, '/api/lyrics/export/start', 'POST', {
+        project: { name: 'Preview', width, height: 36, fps: 25, duration: .04, layers: [] },
+        tasks: [{ key: 'A', codecs: [codec] }],
+      });
+      for (const codec of ['prores4444', 'hap_alpha']) assert.equal((await lyricsExport(codec)).status, 403);
+      assert.equal((await lyricsExport('png_seq', 3840)).status, 403);
+      assert.equal((await call(base, '/api/lyrics/deck/start', 'POST', {})).status, 403);
       assert.equal((await call(base,'/ausgabe.html')).status,200);
       assert.equal((await call(base,'/api/still','POST',png,true)).status,200);
       const large=Buffer.from(png);large.writeUInt32BE(2000,16);assert.equal((await call(base,'/api/still','POST',large,true)).status,403);
@@ -69,6 +76,17 @@ test('paid preview is Free without license; actual H.264 and PNG work, direct Pr
       assert.equal(existsSync(licence),false);
       const covered=await (await call(base,'/api/license','POST',{license:make(cutoff)})).json();assert.equal(covered.pro,true);assert.equal(covered.result.lizenz.updatesBis,cutoff);assert.equal(covered.result.lizenz.kaeufer,undefined);
       assert.equal((await call(base,'/lyrics.html')).status,200);assert.equal((await call(base,'/api/displays')).status,200);
+      const diag = await (await call(base, '/api/lyrics/diag')).json();
+      for (const codec of ['prores4444', 'hap_alpha']) {
+        const response = await lyricsExport(codec);
+        if (!diag.codecs[codec].available) {
+          assert.equal(response.status, 400, 'missing encoder must be reported separately');
+          continue;
+        }
+        assert.equal(response.status, 200, await response.clone().text());
+        const { id } = await response.json();
+        assert.equal((await call(base, `/api/lyrics/export/${id}/cancel`, 'POST', {})).status, 200);
+      }
       await exportVideo(base,'prores');
       const active=await call(base,'/api/lyrics/export/start','POST',{project:{name:'Cleanup',width:64,height:36,fps:25,duration:.04,layers:[]},tasks:[{key:'A',codecs:['png_seq']}]});
       assert.equal(active.status,200,await active.clone().text());const job=await active.json();
@@ -91,11 +109,19 @@ test('UI migration uses server authority once, removal is persistent across stal
     const p=createLicensePolicy({required:true,file:licence,testKeys:keys,testReleaseDate:cutoff});
     await using(p,root,async base=>{
       const fetcher=(url,o={})=>fetch(base+url,{...o,headers:{...o.headers,Origin:base}});
-      UI.setOfficialPreview(true);storage.setItem('lz-loops-lizenz',make('2027-12-01'));
+      UI.setOfficialPreview(true);
+      const legacy = make('2027-12-01');
+      storage.setItem('lz-loops-lizenz', legacy);
       await UI.syncOfficial({speicher:storage,fetcher});assert.equal(UI.pro(),true);assert.equal(UI.codecErlaubt('prores'),true);
       await UI.removeOfficial({speicher:storage,fetcher});assert.equal(UI.pro(),false);assert.equal(UI.codecErlaubt('prores'),false);
-      storage.setItem('lz-loops-lizenz',make('2027-12-01'));await UI.syncOfficial({speicher:storage,fetcher});assert.equal(UI.pro(),false,'stale storage cannot resurrect a removed license');
-      assert.equal((await UI.einspielen(make('2027-12-01'),{speicher:storage,fetcher})).gueltig,true);assert.equal(UI.pro(),true);
+      assert.equal(storage.getItem('lz-loops-lizenz'), legacy);
+      await UI.syncOfficial({speicher:storage,fetcher});
+      assert.equal(UI.pro(),false,'stale storage cannot resurrect a removed license');
+      const replacement = make('2028-01-01');
+      assert.equal((await UI.einspielen(replacement,{speicher:storage,fetcher})).gueltig,true);
+      assert.equal(UI.pro(),true);
+      assert.equal(storage.getItem('lz-loops-lizenz'), legacy, 'older versions keep their own license');
+      assert.equal(readFileSync(licence, 'utf8'), replacement);
     });
   } finally {UI.setOfficialPreview(false);UI.entfernen({speicher:storage});rmSync(root,{recursive:true,force:true});}
 });
