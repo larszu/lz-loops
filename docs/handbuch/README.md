@@ -2,13 +2,13 @@
 
 LZ Loops gestaltet nahtlose, abstrakte Motion-Loops und rendert sie in genau der Größe deines Bildschirms, deiner LED-Wand oder deines Projektors. Dazu gehört ein Lyrics-Editor für Liedtexte mit Timeline, Audio-Timing, Live-Ausgabe und Key/Fill. Die Oberfläche ist deutsch.
 
-Dieses Handbuch beschreibt die Grundbedienung. Ausführliche Hinweise zu Lyrics, Audio-Timing, Timecode, Key/Fill und der MCP-Schnittstelle stehen im [README](../../README.md).
+Dieses Handbuch beschreibt die Grundbedienung. Der [Schnellstart](../start/README.md) zeigt den Weg vom Loop zum ersten Song und die [Einrichtung von MCP](../start/README.md#mcp). Details zu Audio-Timing, Timecode und Key/Fill stehen im [technischen Archiv](https://github.com/larszu/lz-loops/blob/b16b479a2026215aef94e132d9e5d5291abe802c/README.md).
 
 ## Systemvoraussetzungen
 
 | | |
 |---|---|
-| macOS | macOS 13 Ventura oder neuer, Mac mit Apple-Chip (arm64). Für Intel-Macs gibt es kein Paket. |
+| macOS | macOS 13 Ventura oder neuer, Apple-Chip (arm64) oder Intel (x64). |
 | Windows | Windows 10 oder 11, x64. Für Windows auf ARM gibt es kein Paket. |
 | Linux | x64, AppImage; aktuelle, noch unterstützte Fassungen von Ubuntu, Fedora oder Debian. |
 | Grafik | WebGL2. Die GPU-Last steigt mit Auflösung und Zahl der Ausgänge. |
@@ -21,11 +21,11 @@ Die Mindestversionen der Betriebssysteme stammen aus Electron 45, auf dem die Ap
 
 Unter [Releases](https://github.com/larszu/lz-loops/releases/latest) liegen:
 
-- `LZ.Loops-<version>-arm64.dmg` für den Mac: öffnen und LZ Loops in den Programme-Ordner ziehen. Die App ist signiert und von Apple notarisiert, sie öffnet mit normalem Doppelklick.
+- `LZ.Loops-<version>-arm64.dmg` für Apple-Chips oder `LZ.Loops-<version>-x64.dmg` für Intel-Macs öffnen. Dann LZ Loops in den Programme-Ordner ziehen. Die App ist signiert und von Apple notarisiert, sie öffnet mit normalem Doppelklick.
 - `LZ.Loops.Setup.<version>.exe` für Windows: Der Installer zeigt zuerst die Lizenzbedingungen und fragt nach dem Installationsordner.
 - `LZ.Loops-<version>.AppImage` für Linux: ausführbar machen und starten.
 
-ffmpeg ist in allen drei Paketen enthalten.
+Alle Pakete enthalten FFmpeg. Für H.264 brauchst du einen funktionierenden System-Encoder oder ein separat installiertes kompatibles FFmpeg.
 
 ## Das Studio
 
@@ -77,11 +77,11 @@ Die App sucht nicht selbst nach Updates. Neue Versionen gibt es unter [Releases]
 ## Wenn etwas hängt
 
 - **Ein Fenster stürzt ab** (Grafiktreiber, Speicher): LZ Loops meldet „Dieses Fenster ist abgestürzt“ und bietet **Neu laden** oder **Schließen** an. Was seit dem letzten Speichern geändert wurde, kann fehlen.
-- **Ein Format fehlt beim Rendern**: Das Studio zeigt nur Formate an, die das mitgelieferte ffmpeg schreiben kann. HAP gehört nicht dazu. **Lyrics › System prüfen** listet Formate und optionale Programme.
+- **Ein Format fehlt beim Rendern**: Das Studio zeigt nur Formate an, die das mitgelieferte ffmpeg schreiben kann. **Lyrics › System prüfen** listet Formate und optionale Programme.
 - **Ausgabe ruckelt**: kleinere Bildschirmgröße wählen oder weniger Ausgänge gleichzeitig öffnen.
 
 ## Lizenz und Fremdbestandteile
 
-Die Nutzungsbedingungen zeigt der Windows-Installer vor der Installation an. Im Programmordner liegen unter `legal/` die Lizenz (`LICENSE.txt`), die Lizenztexte aller mitgelieferten Fremdbestandteile (`THIRD_PARTY_NOTICES.txt`) und unter `legal/ffmpeg/` die Lizenzen und das Quelltextangebot für ffmpeg (GPLv3). Übersicht: [THIRD_PARTY_NOTICES.md](../../THIRD_PARTY_NOTICES.md).
+Die Nutzungsbedingungen zeigt der Windows-Installer vor der Installation an. Im Programmordner liegen unter `legal/` die Lizenz (`LICENSE.txt`), die Lizenztexte aller mitgelieferten Fremdbestandteile (`THIRD_PARTY_NOTICES.txt`) und unter `legal/ffmpeg/` die Lizenzen und das Quelltextangebot für FFmpeg (LGPL-3.0 oder neuer). Übersicht: [THIRD_PARTY_NOTICES.md](../../THIRD_PARTY_NOTICES.md).
 
 Die Bilder in diesem Handbuch erzeugt `node scripts/handbuch-bilder.mjs` aus dem laufenden Studio.
