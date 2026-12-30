@@ -736,13 +736,7 @@ dialog.workspace footer {
   }
 }
 
-/* Lizenz */
-a.btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  text-decoration: none;
-}
+/* Desktop-Updates */
 #update-dialog {
   width: 520px;
   overflow-wrap: anywhere;
@@ -756,6 +750,14 @@ a.btn {
 }
 #update-status {
   color: var(--text-strong);
+}
+
+/* Lizenz */
+a.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  text-decoration: none;
 }
 .lizenz-knopf[data-edition='pro'] {
   color: var(--accent);
