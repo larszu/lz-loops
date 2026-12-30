@@ -8,7 +8,7 @@ import { savedSource } from './create.js';
 // Herkunft: Lyrics Studio (resolume-lyrics). Neu hier: Loops aus dem Studio als Hintergrund,
 // Bilder werden im Browser zusammengesetzt und über den lokalen Server an ffmpeg gegeben.
 import { findeVerweisImText, folien } from './bibel.mjs';
-import { readLook, fpsInfo, tcToFrames, framesToTc, TC_PATTERN, readText, splitText, stripPunct, clipAlpha } from './lyrics-core.mjs';
+import { validProject, readLook, fpsInfo, tcToFrames, framesToTc, TC_PATTERN, readText, splitText, stripPunct, clipAlpha } from './lyrics-core.mjs';
 import { Renderer } from './renderer.js';
 import { drawText, textKey, frameCount, decodeCode, encodeCode, sanitize, defaultState, lookDefaults } from './state.js';
 import { LOOKS, PALETTES } from './looks.js';
@@ -99,13 +99,6 @@ function newProject() {
 }
 function load() { try { return JSON.parse(localStorage.getItem('lyricstudio')); } catch { return null; } }
 let P = load();
-function validProject(p) {
-  return p && [p.width, p.height].every(n => Number.isInteger(n) && n >= 16 && n <= 16384) &&
-    Number.isFinite(p.duration) && p.duration > 0 && Number.isFinite(p.fps) && p.fps > 0 &&
-    Array.isArray(p.layers) && p.layers.length && p.layers.every(l => l?.style && ['text', 'bg'].includes(l.type) &&
-      Array.isArray(l.clips) && l.clips.every(c => Number.isFinite(c?.start) && Number.isFinite(c.end))) &&
-    ['fonts', 'queue', 'markers', 'guides'].every(k => p[k] == null || Array.isArray(p[k]));
-}
 if (!validProject(P)) P = newProject();
 let sel = { layer: P.layers[0].id, clip: null };
 let tab = 'project';
@@ -1322,17 +1315,49 @@ function openProjectData(data) {
 }
 $('#bSave').onclick = () => saveProject();
 $('#bOpen').onclick = async () => {
-  const d = $('#dOpen'), list = $('#oList'); list.innerHTML = '<li class="dim">Lade …</li>'; d.showModal();
+  const d = $('#dOpen'), list = $('#oList'), recovery = $('#oRecovery'), previous = $('#oPrevious');
+  recovery.hidden = true;
+  recovery.open = false;
+  previous.replaceChildren();
+  list.innerHTML = '<li class="dim">Lade …</li>';
+  d.showModal();
   try {
-    const r = await api('/projects'); $('#oFolder').textContent = r.folder; list.innerHTML = '';
-    if (!r.items.length) list.innerHTML = '<li class="dim">Noch keine Projekte gespeichert.</li>';
-    const items = [...r.items.filter((i) => !i.name.startsWith('_')), ...r.items.filter((i) => i.name.startsWith('_'))];
-    for (const it of items) {
-      const li = document.createElement('li'); li.tabIndex = 0; li.setAttribute('role', 'button');
-      li.innerHTML = '<span class="grow">' + esc(it.name) + (it.name.startsWith('_autosave') ? ' <span class="dim">(automatisch gesichert)</span>' : '') + '</span>' + (it.kind === 'vorlage' ? '<span class="art">Vorlage</span>' : '');
-      const go = async () => { try { const pr = await api('/project?kind=' + it.kind + '&file=' + encodeURIComponent(it.file)); d.close(); openProjectData(pr); } catch (e) { note('Öffnen', e.message); } };
-      li.onclick = go; li.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } };
-      list.appendChild(li);
+    const r = await api('/projects');
+    $('#oFolder').textContent = r.folder;
+    list.replaceChildren();
+    const items = r.items.filter(i => i.kind !== 'sicherung');
+    if (!items.length) list.innerHTML = '<li class="dim">Noch keine Projekte gespeichert.</li>';
+    const backups = r.items.filter(i => i.kind === 'sicherung').sort((a, b) => b.mtime - a.mtime);
+    recovery.hidden = !backups.length;
+    for (const it of [...items.filter(i => !i.name.startsWith('_')), ...items.filter(i => i.name.startsWith('_')), ...backups]) {
+      const backup = it.kind === 'sicherung';
+      const li = document.createElement('li');
+      li.tabIndex = 0;
+      li.setAttribute('role', 'button');
+      const name = document.createElement('span');
+      name.className = 'grow';
+      name.textContent = it.name + (it.name.startsWith('_autosave') ? ' (automatisch gesichert)' : '');
+      li.append(name);
+      if (backup || it.kind === 'vorlage') {
+        const label = document.createElement('span');
+        label.className = 'art';
+        label.textContent = backup ? 'Gesichert am ' + new Date(it.mtime).toLocaleString('de-DE') : 'Vorlage';
+        li.append(label);
+      }
+      const go = async () => {
+        try {
+          const pr = await api('/project?kind=' + it.kind + '&file=' + encodeURIComponent(it.file));
+          if (backup && validProject(pr)) {
+            pr.recoveryId = uid();
+            pr.name = 'Kopie-' + pr.recoveryId + '-' + String(pr.name || it.name).slice(0, 24);
+          }
+          d.close();
+          openProjectData(pr);
+        } catch (e) { note('Öffnen', e.message); }
+      };
+      li.onclick = go;
+      li.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } };
+      (backup ? previous : list).append(li);
     }
   } catch (e) { list.innerHTML = '<li class="melden fehler">' + esc(e.message) + '</li>'; }
 };

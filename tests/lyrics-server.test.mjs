@@ -199,3 +199,90 @@ test('Fertige Exporte bleiben auch bei verspätetem Abbruch erhalten', async () 
   assert.equal((await post('/export/' + st.id + '/cancel', '')).status, 404);
   assert.ok(existsSync(join(st.folder, 'Test_Lied_cues.csv')));
 });
+
+test('Speichern und Autosave bewahren jeweils den letzten abweichenden Stand', async () => {
+  for (const name of ['Probe', '_autosave_4197_projekt']) {
+    const save = title => post('/save', { name, project: project({ name: title }) });
+    const first = await (await save('Erste Fassung')).json();
+    const previous = () => fetch(base + '/project?kind=sicherung&file=' + encodeURIComponent(first.file));
+    assert.equal((await previous()).status, 404);
+    assert.equal((await save('Zweite Fassung')).status, 200);
+    assert.equal((await save('Zweite Fassung')).status, 200);
+    const { items } = await (await fetch(base + '/projects')).json();
+    assert.equal(items.filter(i => i.file === first.file && i.kind === 'sicherung').length, 1);
+    assert.equal((await (await previous()).json()).name, 'Erste Fassung');
+    assert.equal((await save('Dritte Fassung')).status, 200);
+    assert.equal((await (await previous()).json()).name, 'Zweite Fassung');
+    assert.equal(JSON.parse(readFileSync(first.path)).name, 'Dritte Fassung');
+    // Simulierter Defekt der Hauptdatei darf die intakte Sicherung nicht verdrängen.
+    writeFileSync(first.path, '{"layers":');
+    assert.equal((await save('Vierte Fassung')).status, 400);
+    assert.equal((await (await previous()).json()).name, 'Zweite Fassung');
+    assert.equal(readFileSync(first.path,'utf8'), '{"layers":');
+  }
+});
+
+test('Fehler beim Sichern lässt den letzten Stand und andere Projekte intakt', async () => {
+  const name = 'Sicherungsfehler';
+  const first = await (await post('/save', { name, project: project() })).json();
+  mkdirSync(first.path + '.lz-prev');
+  assert.equal((await post('/save', { name, project: project({ name: 'Änderung' }) })).status, 500);
+  assert.deepEqual(JSON.parse(readFileSync(first.path)), project());
+  assert.equal(readdirSync(join(data, 'Projekte')).some(f => f.endsWith('.tmp')), false);
+  assert.equal((await post('/save', { name: 'Anderes', project: project() })).status, 200);
+});
+
+test('Gleichzeitige Schreibvorgänge hinterlassen zwei vollständige Projektstände', async () => {
+  const name = 'Parallel';
+  const saves = Array.from({ length: 10 }, (_, n) => post('/save', { name, project: project({ name: 'Stand ' + n }) }));
+  const results = await Promise.all(saves);
+  assert.ok(results.every(r => r.status === 200));
+  const { path } = await results[0].json();
+  const current = JSON.parse(readFileSync(path));
+  const prior = JSON.parse(readFileSync(path + '.lz-prev'));
+  assert.notEqual(current.name, prior.name);
+  for (const p of [current, prior]) {
+    assert.match(p.name, /^Stand [0-9]$/);
+    assert.deepEqual(p, project({ name: p.name }));
+  }
+});
+
+test('Prozessabbruch vor dem Ersetzen lässt das bisherige Projekt lesbar', async () => {
+  const name = 'Abbruch';
+  const first = await (await post('/save', { name, project: project() })).json();
+  const other = mkdtempSync(join(tmpdir(), 'lz-interrupt-'));
+  // Nur im Kindprozess den letzten Schritt unterbrechen. Echte Datei und echten
+  // Server verwenden, ohne einen Testschalter in das Programm einzubauen.
+  const source = `
+    const {createServer} = require('./electron/server.cjs');
+    const fs = require('node:fs/promises');
+    const rename = fs.rename;
+    fs.rename = async (from, to) => {
+      if (to === process.env.TARGET) process.exit(91);
+      return rename(from, to);
+    };
+    const server = createServer({ lyricsDir:process.env.ROOT, outDir:process.env.OUT });
+    server.listen(0, '127.0.0.1', async () => {
+      const project = JSON.parse(await fs.readFile(process.env.TARGET, 'utf8'));
+      project.duration = 25;
+      await fetch('http://127.0.0.1:' + server.address().port + '/api/lyrics/save', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({name:'Abbruch', project})
+      });
+      process.exit(92);
+    });
+  `;
+  try {
+    const child = spawnSync(process.execPath, ['-e', source], {
+      env: { ...process.env, ROOT: data, TARGET: first.path, OUT: out, TMPDIR: other, TEMP: other, TMP: other },
+      timeout: 15000, encoding: 'utf8',
+    });
+    assert.equal(child.status, 91, child.stderr);
+    assert.deepEqual(JSON.parse(readFileSync(first.path)), project());
+    const items = (await (await fetch(base + '/projects')).json()).items;
+    assert.equal(items.filter(i => i.name === name).length, 2);
+    assert.ok(!items.some(i => i.file.endsWith('.tmp')));
+    assert.equal((await post('/save', { name, project: project({ duration: 7 }) })).status, 200);
+    assert.deepEqual(JSON.parse(readFileSync(first.path + '.lz-prev')), project());
+  } finally { rmSync(other, { recursive: true, force: true }); }
+});
