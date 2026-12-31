@@ -71,6 +71,42 @@ try {
   await page.goto(`http://127.0.0.1:${PORT}/`);
   await page.waitForTimeout(1500);
 
+  // Pause gibt die GPU für den Lyrics-Editor frei. Bei Änderungen weiter zeichnen.
+  await page.evaluate(async () => {
+    const { Renderer } = await import('./renderer.js');
+    const original = Renderer.prototype.draw;
+    let draws = 0;
+    Renderer.prototype.draw = function (...args) {
+      if (this.gl.canvas.id === 'vorschau') draws++;
+      return original.apply(this, args);
+    };
+    const frames = async () => {
+      for (let i = 0; i < 4; i++) await new Promise(requestAnimationFrame);
+    };
+    try {
+      const play = document.querySelector('#play');
+      const phase = document.querySelector('#phase');
+      play.click();
+      await frames();
+      draws = 0;
+      await frames();
+      if (draws) throw Error('Pausierte Vorschau zeichnet weiter');
+      phase.value = '0.5';
+      phase.dispatchEvent(new Event('input'));
+      await frames();
+      if (!draws || play.getAttribute('aria-label') !== 'Abspielen') throw Error('Position in Pause nicht aktualisiert');
+      draws = 0;
+      document.querySelector('[data-look="schleier"]').click();
+      await frames();
+      if (!draws) throw Error('Look in Pause nicht aktualisiert');
+      document.querySelector('[data-look="strom"]').click();
+      play.click();
+      draws = 0;
+      await frames();
+      if (draws < 2) throw Error('Wiedergabe startet nach Pause nicht');
+    } finally { Renderer.prototype.draw = original; }
+  });
+
   // Lizenz: Free ist Standard, der Dialog weist Unsinn ab und schließt mit Esc
   if (await page.textContent('#lizenz') !== 'Free') fail('Lizenzknopf zeigt nicht Free');
   await page.evaluate(() => document.querySelector('#lizenz').click());
@@ -181,6 +217,9 @@ try {
   await lizenzpflichtProbe(page);
   await page.evaluate(() => document.querySelectorAll('#formate input').forEach((i) => { i.checked = i.value === 'h264' && !i.disabled; i.dispatchEvent(new Event('change')); }));
   if (await page.isDisabled('#rendern')) throw new Error('Rendern gesperrt: ' + await page.textContent('#ausgabe-info') + ' / ' + await page.textContent('#server-hinweis'));
+  // Die Wiedergabe ist oben geprüft. Vor dem Export anhalten, damit nach dem
+  // letzten Bild keine neue WebGL-Schleife das Bildschirmfoto blockiert.
+  if (await page.getAttribute('#play', 'aria-label') === 'Pause') await page.click('#play');
   await page.click('#rendern');
   await page.waitForFunction(() => document.querySelectorAll('#ergebnisse li').length > 0 || (!document.querySelector('#toast').hidden && !/fertig/.test(document.querySelector('#toast').textContent)), null, { timeout: 300000 })
     .catch(async (e) => { throw new Error(`${e.message} – Stand: ${await page.textContent('#fortschritt-text')}`); });
@@ -190,7 +229,6 @@ try {
   if (!files.some((f) => f.endsWith('.mp4'))) fail('kein MP4 geschrieben');
   await page.screenshot({ path: join(out, 'studio.png') });
   console.log('Bildschirmfoto:', join(out, 'studio.png'));
-  if (await page.getAttribute('#play', 'aria-label') === 'Pause') await page.click('#play');
   const popup = page.waitForEvent('popup');
   await page.click('#lyrics');
   const lyrics = await popup;

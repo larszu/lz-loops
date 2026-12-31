@@ -17,6 +17,7 @@ const fmt = new Intl.NumberFormat('de-DE', { maximumFractionDigits: 1, minimumFr
 let state = load();
 let playing = true;
 let pausedPhase = 0;
+let previewDirty = true;
 let server = null; // Antwort von /api/diag oder null
 
 // ---------- Darstellung (Auto/Hell/Dunkel) ----------
@@ -42,6 +43,7 @@ function load() {
 }
 let saveTimer = 0;
 function changed(rebuildThumbs = false) {
+  previewDirty = true;
   clearTimeout(saveTimer);
   saveTimer = setTimeout(() => localStorage.setItem(STORE, JSON.stringify(state)), 200);
   LIVE.postMessage({ state, playing, pausedPhase });
@@ -76,8 +78,16 @@ function currentPhase() {
   return (Date.now() / 1000 / state.duration) % 1; // gemeinsame Uhr mit dem Ausgabefenster
 }
 
+// Pausierte Looks brauchen nur bei Änderungen ein neues Bild. Ein laufendes
+// Quellvideo und die Vorschau im Displays-Dialog werden weiterhin aktualisiert.
+function invalidatePreview() { previewDirty = true; }
+new ResizeObserver(invalidatePreview).observe($('#rahmen'));
+window.addEventListener('resize', invalidatePreview);
+
 function frame() {
-  if (renderer && !busy) { // während des Renderns gehört die Grafikkarte dem Export
+  const video = state.source === 'media' && media instanceof HTMLVideoElement;
+  if (renderer && !busy && (playing || previewDirty || video || $('#wall').open)) {
+    previewDirty = false;
     const [w, h] = previewSize();
     const key = textKey(state, w, h);
     if (key !== renderer.textKey) renderer.setText(drawText(textCanvas, state.text, w, h, state.colors), key);
@@ -98,6 +108,7 @@ function frame() {
 
 $('#play').onclick = () => {
   if (playing) { pausedPhase = currentPhase(); playing = false; } else playing = true;
+  previewDirty = true;
   $('#play').textContent = playing ? '❚❚' : '▶';
   LIVE.postMessage({state,playing,pausedPhase});
   $('#play').setAttribute('aria-label', playing ? 'Pause' : 'Abspielen');
@@ -105,6 +116,8 @@ $('#play').onclick = () => {
 $('#phase').oninput = (e) => {
   playing = false;
   pausedPhase = Number(e.target.value);
+  previewDirty = true;
+  $('#play').setAttribute('aria-label', 'Abspielen');
   LIVE.postMessage({state,playing,pausedPhase});
   $('#play').textContent = '▶';
 };
@@ -255,6 +268,7 @@ window.lzLoopsMedia = () => media;
 function setMedia(el, name) {
   if (media?.src) URL.revokeObjectURL(media.src);
   media = el;
+  previewDirty = true;
   renderer?.setMedia(el);
   const info = $('#datei-info');
   info.hidden = !el;
