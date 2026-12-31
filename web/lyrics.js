@@ -1,4 +1,5 @@
 import './ui.js';
+import { free, watchEdition } from './edition.js';
 import { createScroller, scrolls, scrollStyle, scrollDefaults, scrollFields, orderedRows, scrollAt, views } from './scroll-lyrics.mjs';
 import { setLead, leadLabel } from './anticipation.mjs';
 import { trainRecording } from './listen.mjs';
@@ -15,6 +16,44 @@ import { LOOKS, PALETTES } from './looks.js';
 
 // ======================================================================= Grundlagen
 const $ = (s) => document.querySelector(s);
+await watchEdition(() => {
+  updateEdition();
+  if (free()) {
+    unloadAudio();
+    for (const id of ['dLive','dTiming']) if ($('#' + id).open) $('#' + id).close();
+  } else if (P.audio) loadAudioRef();
+  clipCache.clear();
+  layout();
+  if ($('#dExport').open && !exporting) loadCodecs();
+});
+const proButtons = ['bAudio','bYtAudio','bTiming','bLive','bAddBg','bLoop'];
+function updateEdition() {
+  for (const id of proButtons) {
+    const button = $('#' + id);
+    button.classList.toggle('lyrics-pro', free());
+    if (free()) button.setAttribute('aria-haspopup','dialog');
+    else button.removeAttribute('aria-haspopup');
+  }
+  for (const input of document.querySelectorAll('input[name=ik][value=youtube],input[name=ik][value=video]'))
+    input.disabled = free();
+  if (free() && $('input[name=ik]:checked')?.disabled) $('input[name=ik][value=text]').checked = true;
+  $('#exFree').hidden = !free();
+  $('#mp4-label').textContent = free() ? 'H.264 / MP4 ohne Ton' : 'MP4-Vorschau mit Ton';
+}
+updateEdition();
+$('#lyrics-license').onclick = () => {
+  $('#dLyricsPro').close();
+  if (window.opener && !window.opener.closed) {
+    window.opener.postMessage('lz-open-license', location.origin);
+    window.opener.focus();
+  } else location.href = 'index.html#lizenz';
+};
+for (const id of proButtons) $('#' + id).addEventListener('click', event => {
+  if (!free()) return;
+  event.preventDefault();
+  event.stopImmediatePropagation();
+  $('#dLyricsPro').showModal();
+}, true);
 const uid = () => Math.random().toString(36).slice(2, 10);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -190,6 +229,7 @@ function wrapLines(ctx, text, maxW) {
 
 /** Clip ohne Fades in ctx (W × H) zeichnen; tt nur für Loops */
 function renderClip(ctx, W, H, layer, clip, tt) {
+  if (free() && layer.type !== 'text') return;
   const st = styleOf(layer, clip);
   ctx.save();
   if (layer.type === 'bg') {
@@ -454,6 +494,7 @@ function hit(x, y) {
 tlc.addEventListener('mousedown', (e) => {
   const r = tlc.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top, h = hit(x, y);
   if (h.zone === 'ruler') { seek(sOf(x)); drag = { type: 'seek' }; return; }
+  if (free() && h.l?.type === 'bg') return $('#dLyricsPro').showModal();
   if (h.zone === 'clip') { dragSnap = JSON.stringify(P); sel.layer = h.l.id; sel.clip = h.c.id; tab = h.l.type==='text' && h.l.visible?'song':'clip';
     if(tab==='song'&&!playing)seek(h.c.start+Math.min(.2,(h.c.end-h.c.start)/2));
     drag = { type: h.edge || 'move', c: h.c, l: h.l, x0: x, s0: h.c.start, e0: h.c.end }; changed(true); return; }
@@ -1384,6 +1425,7 @@ $('#bYtAudio').onclick = async () => {
   btn.disabled = false;
 };
 async function loadAudioRef() {
+  if (free()) return;
   if (!P.audio || P.audio.id === loadedAudioId) return;
   const ref = P.audio;
   unloadAudio();
@@ -1395,6 +1437,7 @@ async function loadAudioRef() {
   } catch { if (P.audio === ref) toast('Audio „' + ref.name + '“ nicht gefunden – bitte neu laden', 6000); }
 }
 async function loadAudio(f, name, quiet) {
+  if (free()) return;
   if (audio.src) URL.revokeObjectURL(audio.src);
   audioFile = f; audioName = name; audio.src = URL.createObjectURL(f);
   audio.onloadedmetadata = async () => {
@@ -1415,7 +1458,7 @@ async function loadAudio(f, name, quiet) {
 const dI = $('#dImport');
 $('#bImport').onclick = () => {
   $('#iGo').disabled = false; $('#iMsg').className = 'hinweis';
-  if (P.source?.youtube) { $('#iUrl').value = P.source.youtube; document.querySelector('input[name=ik][value=youtube]').checked = true; }
+  if (!free() && P.source?.youtube) { $('#iUrl').value = P.source.youtube; document.querySelector('input[name=ik][value=youtube]').checked = true; }
   const s = $('#iLayer'); s.innerHTML = ''; P.layers.filter((l) => l.type === 'text').forEach((l) => s.add(new Option(l.name, l.id)));
   const cur = layerById(sel.layer); if (cur && cur.type === 'text') s.value = cur.id;
   $('#iMsg').textContent = ''; dI.showModal();
@@ -1478,17 +1521,25 @@ async function loadCodecs() {
   try { codecInfo = (await api('/diag')).codecs; } catch { codecInfo = null; }
   const boxes = [...dE.querySelectorAll('fieldset input[type=checkbox][value]')];
   for (const b of boxes) {
-    const ok = !codecInfo || codecInfo[b.value]?.available;
+    const proOnly = free() && !['png_seq','h264_preview'].includes(b.value);
+    const ok = !proOnly && (!codecInfo || codecInfo[b.value]?.available);
     b.disabled = !ok; b.closest('label').classList.toggle('aus', !ok);
-    b.closest('label').title = ok ? (codecInfo?.[b.value]?.external ? 'Lokal installiertes ffmpeg' : '') : (codecInfo?.[b.value]?.hint || 'Das ffmpeg dieser App kann dieses Format nicht schreiben');
+    b.closest('label').title = proOnly ? 'Mit Pro verfügbar' : ok ? (codecInfo?.[b.value]?.external ? 'Lokal installiertes ffmpeg' : '') : (codecInfo?.[b.value]?.hint || 'Das ffmpeg dieser App kann dieses Format nicht schreiben');
     if (!ok) b.checked = false;
   }
-  if (codecInfo?.h264_preview?.hint) $('#exMsg').textContent = codecInfo.h264_preview.hint;
+  const tooLarge = Math.max(P.width,P.height) > 1920 || Math.min(P.width,P.height) > 1080;
+  const background = P.layers.some(l => l.type !== 'text' && l.visible && l.export && l.clips.length);
+  $('#exGo').disabled = free() && (tooLarge || background);
+  if ($('#exGo').disabled) {
+    $('#exMsg').textContent = tooLarge ? 'Bitte die Größe auf maximal 1920 × 1080 oder 1080 × 1920 setzen.' :
+      'Bitte für den Free-Export die Hintergrund-Ebenen vom Export ausschließen.';
+  } else if (codecInfo?.h264_preview?.hint) $('#exMsg').textContent = codecInfo.h264_preview.hint;
   if (!boxes.some((b) => b.checked)) { const first = boxes.find((b) => !b.disabled); if (first) first.checked = true; }
 }
 $('#bExport').onclick = async () => {
   $('#exInfo').textContent = P.width + ' × ' + P.height + ' px · ' + String(P.fps).replace('.', ',') + ' fps · ' + P.duration.toFixed(1).replace('.', ',') + ' s · Start-TC ' + P.startTc + ' @ ' + P.tcRate +
     ' · Ebenen im Export: ' + (P.layers.filter((l) => l.export && l.visible).map((l) => l.name).join(', ') || 'keine');
+  $('#exGo').disabled = true;
   $('#exMsg').innerHTML = ''; $('#exProg').hidden = true; dE.showModal();
   await loadCodecs();
 };
@@ -1523,7 +1574,7 @@ $('#exGo').onclick = async () => {
   let id = null;
   try {
     msg.textContent = 'Schriften und Bilder laden …'; await ensureFontsUsed(); await preloadImages();
-    if (codecs.includes('h264_preview') && !P.audio && audioFile) {
+    if (!free() && codecs.includes('h264_preview') && !P.audio && audioFile) {
       msg.textContent = 'Audio speichern …';
       const r = await api('/media?name=' + encodeURIComponent(audioName || 'audio'), { method: 'POST', body: audioFile });
       P.audio = { id: r.id, name: audioName || 'audio' }; loadedAudioId = r.id;
@@ -1531,7 +1582,7 @@ $('#exGo').onclick = async () => {
     const proj = JSON.parse(JSON.stringify(P));
     proj.layers.forEach((l) => l.clips.forEach((c) => { c.fadeIn = +c.fadeIn || 0; c.fadeOut = +c.fadeOut || 0; }));
     msg.textContent = 'Export wird vorbereitet …';
-    const st = await postJSON('/export/start', { project: proj, audioId: P.audio?.id || null, clips: $('#exClipPngs').checked, tasks: work.map(({ key, label, codecs: c }) => ({ key, label, codecs: c })) });
+    const st = await postJSON('/export/start', { project: proj, audioId: free() ? null : P.audio?.id || null, clips: $('#exClipPngs').checked, tasks: work.map(({ key, label, codecs: c }) => ({ key, label, codecs: c })) });
     id = st.id;
     const W = P.width, H = P.height, fps = P.fps, n = st.frames;
     const oc = new OffscreenCanvas(W, H), ctx = oc.getContext('2d', { willReadFrequently: true });

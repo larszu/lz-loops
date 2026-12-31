@@ -242,7 +242,7 @@ function zipFolder(folder, zipPath) {
 }
 
 // ------------------------------------------------------------------ Handler
-function createLyrics({ dataDir = process.env.LZ_LOOPS_LYRICS_DATA || defaultDataDir(), templatesDir = path.join(__dirname, '..', 'vorlagen'), ffmpeg = 'ffmpeg', getEncoders, h264FallbackPaths, reveal, licenseFile } = {}) {
+function createLyrics({ dataDir = process.env.LZ_LOOPS_LYRICS_DATA || defaultDataDir(), templatesDir = path.join(__dirname, '..', 'vorlagen'), ffmpeg = 'ffmpeg', getEncoders, h264FallbackPaths, reveal, licenseFile, licensePolicy } = {}) {
   let h264Selection;
   const h264 = () => h264Selection === undefined ? (h264Selection = resolveH264(ffmpeg, getEncoders(), h264FallbackPaths)) : h264Selection;
   const encoderOf = (spec) => spec.encoder === 'h264' ? h264()?.encoder || null : spec.encoder;
@@ -354,7 +354,15 @@ function createLyrics({ dataDir = process.env.LZ_LOOPS_LYRICS_DATA || defaultDat
     if (!(w >= 16 && w <= 16384 && h >= 16 && h <= 16384)) throw new UserError('Bildgröße außerhalb 16–16384 px');
     const frames = Math.round(dur * fps);
     if (!(frames >= 1 && frames <= 1e6)) throw new UserError('Länge ungültig');
-    const tasks = (spec.tasks || []).map((t) => ({ key: safe(t.key, 'ALLE'), label: String(t.label || t.key), codecs: (t.codecs || []).filter((c) => LCODECS[c]) })).filter((t) => t.codecs.length);
+    const tasks = (spec.tasks || []).map((t) => ({ key: safe(t.key, 'ALLE'), label: String(t.label || t.key), codecs: (t.codecs || []).filter((c) => Object.hasOwn(LCODECS,c)) })).filter((t) => t.codecs.length);
+    const watermark = licensePolicy?.freeExport() || false;
+    if (watermark) {
+      licensePolicy.dimensions(w,h);
+      if (tasks.some(task => task.codecs.some(c => !['png_seq','h264_preview'].includes(c))))
+        licensePolicy.require('dieses Lyrics-Format');
+      if (spec.audioId || P.layers.some(l => l.type !== 'text' && l.visible && l.export && l.clips?.length))
+        licensePolicy.require('Lyrics mit Audio oder Hintergrund');
+    }
     if (!tasks.length && !spec.clips) throw new UserError('Kein Format gewählt');
     if (new Set(tasks.map((t) => t.key)).size !== tasks.length) throw new UserError('Ausgaben mit gleichem Namen');
     const missing = [...new Set(tasks.flatMap((t) => t.codecs))].filter((c) => !canWrite(LCODECS[c])).map((c) => LCODECS[c].label);
@@ -368,7 +376,7 @@ function createLyrics({ dataDir = process.env.LZ_LOOPS_LYRICS_DATA || defaultDat
     let audio = null;
     if (spec.audioId) { const mp = path.join(DIRS.media, path.basename(spec.audioId)); if (fs.existsSync(mp)) audio = mp; }
     const id = crypto.randomBytes(6).toString('hex');
-    const ex = { id, P, name, folder, w, h, fps, frames, frameBytes: w * h * 4, tasks, audio, open: new Map(), files: [], errors: [], zip: null };
+    const ex = { watermark, id, P, name, folder, w, h, fps, frames, frameBytes: w * h * 4, tasks, audio, open: new Map(), files: [], errors: [], zip: null };
     exports.set(id, ex);
     return { id, folder, frames, frameBytes: ex.frameBytes, tasks: tasks.map((t) => t.key) };
   }
@@ -417,6 +425,7 @@ function createLyrics({ dataDir = process.env.LZ_LOOPS_LYRICS_DATA || defaultDat
   async function writeFrame(ex, task, data, repeat) {
     if (data.length) {
       if (data.length !== ex.frameBytes) throw new UserError(`Bild hat ${data.length} statt ${ex.frameBytes} Bytes`);
+      if (ex.watermark) require('./watermark.cjs').stamp(data, ex.w, ex.h);
       task.last = data;
     } else if (!task.last) throw new UserError('Kein Bild zum Wiederholen');
     if (task.received + repeat > ex.frames) throw new UserError('Mehr Bilder als die Projektlänge');
@@ -630,6 +639,7 @@ function createLyrics({ dataDir = process.env.LZ_LOOPS_LYRICS_DATA || defaultDat
       if (m) {
         const ex = exports.get(m[1]);
         if (!ex) return send(res, 404, { error: 'Export nicht gefunden' });
+        if (!ex.watermark && m[2] !== 'cancel') licensePolicy?.require('Export ohne Wasserzeichen');
         if (m[2] === 'frame') {
           const task = openTask(ex, q('task'));
           const repeat = Math.max(1, Math.trunc(Number(q('repeat', '1'))) || 1);
@@ -637,8 +647,15 @@ function createLyrics({ dataDir = process.env.LZ_LOOPS_LYRICS_DATA || defaultDat
           return send(res, 200, { received: task.received });
         }
         if (m[2] === 'clip') {
-          const data = await readBody(req, 256 * 1024 * 1024);
+          let data = await readBody(req, ex.watermark ? 16 * 1024 * 1024 : 256 * 1024 * 1024);
           if (data.subarray(0, 4).toString('latin1') !== '\x89PNG') throw new UserError('Kein PNG');
+          if (ex.watermark) {
+            try { data = require('./watermark.cjs').stampPng(data, licensePolicy); }
+            catch (err) {
+              if (err.name === 'LicenseDenied') throw err;
+              throw new UserError('Ungültiges PNG');
+            }
+          }
           const d = path.join(ex.folder, 'clips_png'); fs.mkdirSync(d, { recursive: true });
           const fp = path.join(d, safe(q('name'), 'clip', 100) + '.png');
           if (fs.existsSync(fp)) throw new UserError('Clip-Name doppelt');
@@ -654,7 +671,7 @@ function createLyrics({ dataDir = process.env.LZ_LOOPS_LYRICS_DATA || defaultDat
       }
       return send(res, 404, { error: 'unbekannter Endpunkt' });
     } catch (e) {
-      if (!res.headersSent) send(res, e instanceof UserError ? 400 : 500, { error: e.message });
+      if (!res.headersSent) send(res, e.name === 'LicenseDenied' ? 403 : e instanceof UserError ? 400 : 500, { error: e.message });
     }
   }
 

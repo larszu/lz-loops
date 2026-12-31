@@ -2,6 +2,7 @@
 <html lang="de">
 <head>
 <meta charset="utf-8">
+<meta name="lz-loops-license-mode" content="legacy">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="icon" href="favicon.svg" type="image/svg+xml"><link rel="icon" href="favicon.ico" sizes="any"><link rel="apple-touch-icon" href="apple-touch-icon.png"><title>LZ Loops · Ausgabe</title>
 <style>
@@ -16,6 +17,8 @@
 <body>
 <div id="plane"><div id="crop"><canvas id="c"></canvas></div><img id="captions" alt="" hidden><div id="test" hidden></div></div>
 <script type="module">
+  import { allowedLook, watchEdition, free } from './edition.js';
+  await watchEdition(() => { if (free()) document.getElementById('captions').hidden = true; });
   import { Renderer } from './renderer.js';
   import { sanitize, defaultState, drawText, textKey } from './state.js';
   // Ausgabe für einen zweiten Bildschirm: Doppelklick = Vollbild.
@@ -32,7 +35,7 @@
   const label=document.querySelector('#captions');
   let expiry;
   captions.onmessage=({data})=>{
-    if(data.hello)return;
+    if(free() || data.hello)return;
     clearTimeout(expiry);
     expiry=setTimeout(()=>label.hidden=true,5000);
     if(data.heartbeat)return;
@@ -55,6 +58,8 @@
     requestAnimationFrame(frame);
   }
   function draw(state){
+    canvas.hidden = !allowedLook(state.look);
+    if (canvas.hidden) return;
     const [w, h] = size(state);
     const key = textKey(state, w, h);
     if (key !== r.textKey) r.setText(drawText(tc, state.text, w, h, state.colors), key);

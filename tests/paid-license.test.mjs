@@ -26,7 +26,8 @@ const corrupt=(raw)=>{const j=JSON.parse(raw); j.daten=Buffer.from(Buffer.from(j
 const ffmpeg=process.env.LZ_LOOPS_TEST_FFMPEG||'ffmpeg';
 const probe=process.env.LZ_LOOPS_TEST_FFPROBE||'ffprobe';
 const frame=Buffer.alloc(64*36*4,100);
-const png=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+krQsAAAAASUVORK5CYII=','base64');
+const {PNG}=require('pngjs');
+const png=PNG.sync.write({width:64,height:36,data:frame});
 function memory(){const m=new Map();return {getItem:k=>m.get(k)??null,setItem:(k,v)=>m.set(k,v),removeItem:k=>m.delete(k)};}
 async function using(policy,root,fn){
   const srv=createServer({licensePolicy:policy,outDir:join(root,'out'),lyricsDir:join(root,'lyrics'),ffmpeg});
@@ -49,7 +50,7 @@ test('official policy is opt-in in the package, production key rejects synthetic
   const p=createLicensePolicy({required:true});await p.ready;
   assert.equal((await p.install(make('2027-12-01'))).attempt.grund,'schluessel-unbekannt');assert.equal(p.status().pro,false);
 });
-test('paid preview is Free without license; actual H.264 and PNG work, direct Pro/large/Lyrics/wall endpoints deny',async()=>{
+test('paid preview is Free without license; actual H.264 and PNG work, Pro/large/live/wall endpoints deny',async()=>{
   const root=mkdtempSync(join(tmpdir(),'lz-paid-')); const licence=join(root,'license.lzlizenz');
   try {
     const p=createLicensePolicy({required:true,file:licence,testKeys:keys,testReleaseDate:cutoff});
@@ -59,7 +60,15 @@ test('paid preview is Free without license; actual H.264 and PNG work, direct Pr
       assert.equal((await call(base,'/api/license','POST',{license:make('2027-12-01')},false,'https://foreign.example')).status,403);
       for(const codec of ['prores','hap','hap_q','dxv'])assert.equal((await call(base,'/api/export/start','POST',{width:64,height:36,frames:2,codecs:[codec]})).status,403);
       assert.equal((await call(base,'/api/export/start','POST',{width:2000,height:16,frames:2,codecs:['h264']})).status,403);
-      for(const url of ['/lyrics.html','/%6cyrics.html','/LYRICS.HTML','/x/%2e%2e/lyrics.html','/captions.html','/api/lyrics/diag','/api/lyrics/deck/list','/api/displays','/ausgabe.html?wall=x'])assert.equal((await call(base,url)).status,403,url);
+      for(const url of ['/lyrics.html','/%6cyrics.html','/x/%2e%2e/lyrics.html','/api/lyrics/diag'])assert.equal((await call(base,url)).status,200,url);
+      for(const url of ['/captions.html','/api/lyrics/live','/api/lyrics/media','/api/lyrics/transcribe','/api/lyrics/deck/list','/api/displays','/ausgabe.html?wall=x'])assert.equal((await call(base,url)).status,403,url);
+      const lyricsExport = (codec, width = 64) => call(base, '/api/lyrics/export/start', 'POST', {
+        project: { name: 'Preview', width, height: 36, fps: 25, duration: .04, layers: [] },
+        tasks: [{ key: 'A', codecs: [codec] }],
+      });
+      for (const codec of ['prores4444', 'hap_alpha']) assert.equal((await lyricsExport(codec)).status, 403);
+      assert.equal((await lyricsExport('png_seq', 3840)).status, 403);
+      assert.equal((await call(base, '/api/lyrics/deck/start', 'POST', {})).status, 403);
       assert.equal((await call(base,'/ausgabe.html')).status,200);
       assert.equal((await call(base,'/api/still','POST',png,true)).status,200);
       const large=Buffer.from(png);large.writeUInt32BE(2000,16);assert.equal((await call(base,'/api/still','POST',large,true)).status,403);
@@ -69,6 +78,17 @@ test('paid preview is Free without license; actual H.264 and PNG work, direct Pr
       assert.equal(existsSync(licence),false);
       const covered=await (await call(base,'/api/license','POST',{license:make(cutoff)})).json();assert.equal(covered.pro,true);assert.equal(covered.result.lizenz.updatesBis,cutoff);assert.equal(covered.result.lizenz.kaeufer,undefined);
       assert.equal((await call(base,'/lyrics.html')).status,200);assert.equal((await call(base,'/api/displays')).status,200);
+      const diag = await (await call(base, '/api/lyrics/diag')).json();
+      for (const codec of ['prores4444', 'hap_alpha']) {
+        const response = await lyricsExport(codec);
+        if (!diag.codecs[codec].available) {
+          assert.equal(response.status, 400, 'missing encoder must be reported separately');
+          continue;
+        }
+        assert.equal(response.status, 200, await response.clone().text());
+        const { id } = await response.json();
+        assert.equal((await call(base, `/api/lyrics/export/${id}/cancel`, 'POST', {})).status, 200);
+      }
       await exportVideo(base,'prores');
       const active=await call(base,'/api/lyrics/export/start','POST',{project:{name:'Cleanup',width:64,height:36,fps:25,duration:.04,layers:[]},tasks:[{key:'A',codecs:['png_seq']}]});
       assert.equal(active.status,200,await active.clone().text());const job=await active.json();
@@ -91,11 +111,19 @@ test('UI migration uses server authority once, removal is persistent across stal
     const p=createLicensePolicy({required:true,file:licence,testKeys:keys,testReleaseDate:cutoff});
     await using(p,root,async base=>{
       const fetcher=(url,o={})=>fetch(base+url,{...o,headers:{...o.headers,Origin:base}});
-      UI.setOfficialPreview(true);storage.setItem('lz-loops-lizenz',make('2027-12-01'));
+      UI.setOfficialPreview(true);
+      const legacy = make('2027-12-01');
+      storage.setItem('lz-loops-lizenz', legacy);
       await UI.syncOfficial({speicher:storage,fetcher});assert.equal(UI.pro(),true);assert.equal(UI.codecErlaubt('prores'),true);
       await UI.removeOfficial({speicher:storage,fetcher});assert.equal(UI.pro(),false);assert.equal(UI.codecErlaubt('prores'),false);
-      storage.setItem('lz-loops-lizenz',make('2027-12-01'));await UI.syncOfficial({speicher:storage,fetcher});assert.equal(UI.pro(),false,'stale storage cannot resurrect a removed license');
-      assert.equal((await UI.einspielen(make('2027-12-01'),{speicher:storage,fetcher})).gueltig,true);assert.equal(UI.pro(),true);
+      assert.equal(storage.getItem('lz-loops-lizenz'), legacy);
+      await UI.syncOfficial({speicher:storage,fetcher});
+      assert.equal(UI.pro(),false,'stale storage cannot resurrect a removed license');
+      const replacement = make('2028-01-01');
+      assert.equal((await UI.einspielen(replacement,{speicher:storage,fetcher})).gueltig,true);
+      assert.equal(UI.pro(),true);
+      assert.equal(storage.getItem('lz-loops-lizenz'), legacy, 'older versions keep their own license');
+      assert.equal(readFileSync(licence, 'utf8'), replacement);
     });
   } finally {UI.setOfficialPreview(false);UI.entfernen({speicher:storage});rmSync(root,{recursive:true,force:true});}
 });
@@ -119,4 +147,59 @@ if (process.env.LZ_LOOPS_TEST_MCP_DIR) test('actual packaged MCP default require
   async function rpc(method,params){child.stdin.write(JSON.stringify({jsonrpc:'2.0',id:++id,method,params})+'\n');const r=JSON.parse((await lines.next()).value);assert.equal(r.error,undefined);return r.result;}
   await rpc('initialize',{protocolVersion:'2025-11-25',capabilities:{},clientInfo:{name:'tests',version:'1'}});child.stdin.write('{"jsonrpc":"2.0","method":"notifications/initialized"}\n');
   assert.equal((await rpc('tools/call',{name:'lz_catalog',arguments:{}})).isError,true,'production key must reject synthetic signed license');
+});
+
+test('Free marks only exported stills, clips, sequences and encoded frames. Pro and legacy keep the original pixels.', async () => {
+  const root=mkdtempSync(join(tmpdir(),'lz-mark-'));
+  const policy=createLicensePolicy({required:true,file:join(root,'local.lzlizenz'),testKeys:keys,testReleaseDate:cutoff});
+  const project={name:'Test',width:64,height:36,fps:25,duration:.08,layers:[{type:'text',name:'Test',clips:[]}]};
+  const tasks=[{key:'A',codecs:['png_seq','h264_preview']}];
+  function verifyPng(path, marked) {
+    const { data }=PNG.sync.read(readFileSync(path));
+    assert.deepEqual(data.subarray(0,64*20*4),frame.subarray(0,64*20*4));
+    if (marked) assert.ok(data.some(value=>value>200));
+    else assert.deepEqual(data,frame);
+  }
+  function verifyVideo(path, marked) {
+    const r=spawnSync('ffmpeg',['-v','error','-i',path,'-frames:v','1','-pix_fmt','gray','-f','rawvideo','-']);
+    assert.equal(r.status,0,r.stderr.toString());
+    assert.equal(r.stdout.length,64*36);
+    assert.ok(Math.max(...r.stdout.subarray(0,64*18))<130);
+    assert.equal(Math.max(...r.stdout.subarray(64*18))>155,marked);
+  }
+  async function check(base,marked) {
+    const post=async(path,data,raw=false)=>{
+      const r=await call(base,path,'POST',data,raw);
+      assert.equal(r.status,200,await r.clone().text());
+      return r.json();
+    };
+    verifyPng((await post('/api/still?look=strom',png,true)).file,marked);
+    const loop=await post('/api/export/start',{name:'Tiny',look:'verlauf',width:64,height:36,fps:25,frames:1,codecs:['h264']});
+    await post('/api/export/'+loop.id+'/frame',frame,true);
+    verifyVideo((await post('/api/export/'+loop.id+'/finish',{})).files[0],marked);
+    const start=await post('/api/lyrics/export/start',{project,tasks,clips:true});
+    const prefix='/api/lyrics/export/'+start.id;
+    await post(prefix+'/frame?task=A&repeat=2',frame,true);
+    await post(prefix+'/clip?name=Test',png,true);
+    verifyPng(join(start.folder,'clips_png','Test.png'),marked);
+    const result=await post(prefix+'/finish',{});
+    const seq=result.files.find(name=>name.endsWith('png_seq'));
+    for (const n of [0,1]) verifyPng(join(start.folder,seq,'frame_00000'+n+'.png'),marked);
+    verifyVideo(join(start.folder,result.files.find(name=>name.endsWith('.mp4'))),marked);
+  }
+  try {
+    await using(policy,root,async base=>{
+      for (const spec of [{audioId:'x'}, {project:{...project,layers:[{type:'bg',visible:true,export:true,clips:[{}]}]}}]) {
+        assert.equal((await call(base,'/api/lyrics/export/start','POST',{project,tasks,...spec})).status,403);
+      }
+      assert.equal((await call(base,'/api/still?look=schleier','POST',png,true)).status,403);
+      assert.equal((await call(base,'/api/still','POST',png.subarray(0,40),true)).status,400);
+      assert.doesNotThrow(()=>policy.dimensions(1080,1920));
+      assert.throws(()=>policy.dimensions(1081,1920));
+      await check(base,true);
+      assert.equal((await policy.install(make(cutoff))).pro,true);
+      await check(base,false);
+    });
+    await using(createLicensePolicy({required:false}),root,base=>check(base,false));
+  } finally { rmSync(root,{recursive:true,force:true}); }
 });

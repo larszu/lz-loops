@@ -5,10 +5,10 @@ import { LOOKS, PALETTES, PARAMS, FINISHES, TEXTSTYLES } from './looks.js';
 import { Renderer } from './renderer.js';
 import { CAM_PARAMS, CAM_GROUPS, CAM_PRESETS, CAM_FORMATS, applyCamPreset, camDefaults } from './displaycam.js';
 import * as Lizenz from './lizenz-app.js';
+import { allowedLook, free, notifyEdition } from './edition.js';
 import { SCREENS, defaultState, lookDefaults, sanitize, encodeCode, decodeCode, frameCount, drawText, textKey } from './state.js';
 
 const $ = (s) => document.querySelector(s);
-Lizenz.setOfficialPreview($('meta[name="lz-loops-license-mode"]')?.content === 'paid-preview');
 const STORE = 'lz-loops-state';
 const DESIGNS = 'lz-loops-designs';
 const LIVE = new BroadcastChannel('lz-loops');
@@ -130,6 +130,7 @@ for (const look of LOOKS) {
   b.dataset.look = look.id;
   b.innerHTML = `<canvas width="240" height="135"></canvas><span>${look.name}</span><small>${look.hint}</small>`;
   b.onclick = () => {
+    if (!allowedLook(look.id)) return oeffneLizenz(look.name + ' ist ein Pro-Look. Free enthält Strom und Verlauf.');
     state.look = look.id;
     // Look-Regler kommen aus dem Look, Bildregler (Helligkeit usw.) bleiben
     const d = lookDefaults(look.id);
@@ -261,7 +262,7 @@ function setMedia(el, name) {
     ? `${name}: Video, ${fmt.format(el.duration || 0)} s. Es läuft im Loop-Takt; Loop-Länge = Videolänge macht es nahtlos.`
     : `${name}: Bild`;
 }
-const updateWall=setupWall(()=>state);
+const updateWall=setupWall(()=>state, () => proZugang('wall', 'Displays'));
 setupCreator(()=>state,(img,id)=>{
   setMedia(img,'Eigener Hintergrund');
   state.artId=id; state.drift=.55; state.source='media'; changed();
@@ -354,6 +355,8 @@ function syncUi() {
   $('#drift').value=state.drift||0;
   $('#quelle-look').setAttribute('aria-pressed', String(state.source !== 'media'));
   $('#quelle-datei').setAttribute('aria-pressed', String(state.source === 'media'));
+  canvas.hidden = !allowedLook(state.look);
+  $('#look-gesperrt').hidden = !canvas.hidden;
   document.querySelectorAll('.karte').forEach((k) => { k.disabled = state.source === 'media'; });
   if (document.activeElement !== $('#name')) $('#name').value = state.name;
   if (document.activeElement !== $('#text-inhalt')) $('#text-inhalt').value = state.text.content;
@@ -379,7 +382,10 @@ function renderDesigns() {
     li.innerHTML = `<span class="grow"></span><button class="btn ghost">Laden</button><button class="btn ghost">Entfernen</button>`;
     li.querySelector('.grow').textContent = d.name;
     const [laden, weg] = li.querySelectorAll('button');
-    laden.onclick = async () => { state = sanitize(d); await restoreMedia(state); renderColors(); changed(true); toast(`„${d.name}“ geladen`); };
+    laden.onclick = async () => {
+      const design = sanitize(d);
+      if (!allowedLook(design.look)) return oeffneLizenz('Dieses Design verwendet einen Pro-Look.');
+      state = design; await restoreMedia(state); renderColors(); changed(true); toast(`„${d.name}“ geladen`); };
     weg.onclick = () => {
       const all = designs();
       const [removed] = all.splice(i, 1);
@@ -416,7 +422,9 @@ $('#code-einfuegen').onclick = () => {
 };
 $('#code-laden').onclick = (e) => {
   try {
-    state = decodeCode($('#code-feld').value);
+    const design = decodeCode($('#code-feld').value);
+    if (!allowedLook(design.look)) throw Error('Dieser Code verwendet einen Pro-Look. Free enthält Strom und Verlauf.');
+    state = design;
     renderColors();
     changed(true);
     toast(`„${state.name}“ geladen`);
@@ -429,12 +437,18 @@ $('#code-laden').onclick = (e) => {
 
 // ---------- Ausgabefenster ----------
 let lyricsWindow;
+function proZugang(funktion, name) {
+  if (!Lizenz.officialPreview() || Lizenz.darfFunktion(funktion)) return true;
+  oeffneLizenz(`${name} ist in dieser Vorschau mit Pro verfügbar. Spiele hier deine Lizenzdatei ein.`);
+  return false;
+}
 $('#lyrics').onclick = () => {
   localStorage.setItem(STORE, JSON.stringify(state));
   if (!lyricsWindow || lyricsWindow.closed) lyricsWindow = window.open('lyrics.html', 'lz-loops-lyrics');
   lyricsWindow?.focus();
 };
 $('#ausgabe').onclick = () => {
+  if (!allowedLook(state.look)) return oeffneLizenz('Dieser Look benötigt Pro. Wähle Strom oder Verlauf.');
   localStorage.setItem(STORE, JSON.stringify(state));
   window.open('ausgabe.html', 'lz-loops-ausgabe', 'popup,width=960,height=540');
 };
@@ -447,10 +461,6 @@ async function refreshServer() {
     server = r.ok ? await r.json() : null;
   } catch { server = null; }
   $('#lyrics').hidden = !server;
-  $('#lyrics').disabled = Lizenz.officialPreview() && !Lizenz.darfFunktion('mitsingen');
-  $('#wall-open').disabled = Lizenz.officialPreview() && !Lizenz.darfFunktion('wall');
-  $('#lyrics').title = $('#lyrics').disabled ? 'Mit Pro' : '';
-  $('#wall-open').title = $('#wall-open').disabled ? 'Mit Pro' : '';
   const box = $('#formate');
   box.querySelectorAll('label').forEach((l) => l.remove());
   const hint = $('#server-hinweis');
@@ -496,12 +506,14 @@ function updateExportInfo() {
   const n = frameCount(state);
   const v = Number($('#varianten').value);
   const tooBig = state.width > MAX || state.height > MAX;
-  const nurPro = !Lizenz.groesseErlaubt(state.width, state.height);
+  const nurPro = !allowedLook(state.look) || !Lizenz.groesseErlaubt(state.width, state.height);
   $('#ausgabe-info').textContent = tooBig
     ? `Diese Grafikkarte rendert höchstens ${MAX} Pixel je Seite.`
     : nurPro
       ? `${state.width} × ${state.height} schreibt LZ Loops Pro. Free schreibt bis 1920 × 1080.`
       : `${v > 1 ? `${v} Loops à ` : ''}${n} Bilder in ${state.width} × ${state.height}. Ziel: ${server?.outDir || 'Downloads'}`;
+  if (!allowedLook(state.look)) $('#ausgabe-info').textContent = 'Dieser Look benötigt Pro. In Free kannst du Strom oder Verlauf wählen.';
+  else if (free() && !nurPro) $('#ausgabe-info').textContent += ' Free-Exporte enthalten ein LZ-Loops-Wasserzeichen.';
   $('#standbild').disabled = nurPro || (Lizenz.officialPreview() && !server);
   $('#rendern').disabled = !server?.ffmpeg || !selectedCodecs().length || tooBig || nurPro || busy;
 }
@@ -542,7 +554,7 @@ $('#rendern').onclick = async () => {
       const st = list[vi];
       const w = st.width, h = st.height, n = frameCount(st);
       r.setText(drawText(tc, st.text, w, h, st.colors), textKey(st, w, h));
-      const job = await post('/api/export/start', { name: st.name, width: w, height: h, fps: st.fps, frames: n, codecs });
+      const job = await post('/api/export/start', { name: st.name, look: st.look, width: w, height: h, fps: st.fps, frames: n, codecs });
       const bufs = [new Uint8Array(w * h * 4), new Uint8Array(w * h * 4)];
       const gl = r.gl;
       let pending = null;
@@ -606,7 +618,7 @@ $('#standbild').onclick = async () => {
   r.gl.getExtension('WEBGL_lose_context')?.loseContext();
   if (server) {
     try {
-      const res = await post(`/api/still?name=${encodeURIComponent(st.name)}`, blob, false);
+      const res = await post(`/api/still?name=${encodeURIComponent(st.name)}&look=${encodeURIComponent(st.look)}`, blob, false);
       addResult(res.file);
       return toast('Standbild gespeichert');
     } catch (e) { toast(e.message); return; }
@@ -654,6 +666,26 @@ syncUi();
 
 // ---------- Lizenz ----------
 function zeigeLizenz(meldungText, art) {
+  if (Lizenz.officialPreview()) {
+    canvas.hidden = !allowedLook(state.look);
+    $('#look-gesperrt').hidden = !canvas.hidden;
+    updateExportInfo();
+  }
+  if (Lizenz.officialPreview()) for (const button of document.querySelectorAll('#wall-open, #looks .karte')) {
+    const locked = button.dataset.look ? !allowedLook(button.dataset.look) : !Lizenz.darfFunktion('wall');
+    button.querySelector('.pro-hinweis')?.remove();
+    if (locked) {
+      const badge = document.createElement('small');
+      badge.className = 'pro-hinweis';
+      badge.textContent = 'Pro';
+      button.append(badge);
+      button.setAttribute('aria-haspopup', 'dialog');
+      button.title = 'Pro-Funktion · Lizenz einspielen';
+    } else {
+      button.removeAttribute('aria-haspopup');
+      button.removeAttribute('title');
+    }
+  }
   const pro = Lizenz.pro();
   const knopf = $('#lizenz');
   knopf.textContent = pro ? 'Pro' : 'Free';
@@ -680,16 +712,29 @@ async function lizenzEinspielen(inhalt) {
     $('#lizenz-dialog').close();
     toast(Lizenz.pro() ? 'LZ Loops Pro ist freigeschaltet' : Lizenz.text(ergebnis));
   } else zeigeLizenz(Lizenz.text(ergebnis), ergebnis.grund === 'updates-abgelaufen' ? 'warn' : 'fehler');
+  notifyEdition();
   refreshServer();
 }
 $('#lizenz-kaufen').href = Lizenz.KAUFEN;
 if(Lizenz.officialPreview()) $('#lizenz-kaufen').hidden = true; // Internal preview, never a live checkout.
-$('#lizenz').onclick = () => {
+function oeffneLizenz(hinweis) {
   $('#lizenz-feld').value = '';
   $('#lizenz-datei').value = '';
-  zeigeLizenz();
+  zeigeLizenz(hinweis);
   $('#lizenz-dialog').showModal();
-};
+}
+$('#lizenz').onclick = () => oeffneLizenz();
+if (Lizenz.officialPreview()) {
+  if (location.hash === '#lizenz') oeffneLizenz();
+  window.addEventListener('message', event => {
+    if (event.origin === location.origin && lyricsWindow && event.source === lyricsWindow && event.data === 'lz-open-license')
+      oeffneLizenz();
+  });
+}
+$('#lizenz-dialog').addEventListener('close', () => {
+  $('#lizenz-feld').value = '';
+  $('#lizenz-datei').value = '';
+});
 $('#lizenz-datei').onchange = async (e) => {
   const datei = e.target.files?.[0];
   if (datei) await lizenzEinspielen(await datei.text());
@@ -703,6 +748,7 @@ $('#lizenz-entfernen').onclick = async () => {
   try { await Lizenz.removeOfficial(); } catch { return zeigeLizenz('Lokale Lizenzprüfung nicht erreichbar.','fehler'); }
   zeigeLizenz();
   refreshServer();
+  notifyEdition();
   toast('Lizenz entfernt. LZ Loops läuft als Free.');
 };
 (Lizenz.officialPreview() ? Lizenz.syncOfficial() : Lizenz.ladeGespeicherte()).then(()=>zeigeLizenz()).catch(()=>zeigeLizenz('Lokale Lizenzprüfung nicht erreichbar.','fehler')).finally(refreshServer);

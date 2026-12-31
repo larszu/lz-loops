@@ -4,6 +4,7 @@ const { app, BrowserWindow, shell, Menu, screen, dialog } = require('electron');
 const fs = require('node:fs');
 const path = require('node:path');
 const { createServer } = require('./server.cjs');
+const { listenStudio } = require('./studio-port.cjs');
 
 /** Mitgeliefertes ffmpeg (resources/ffmpeg), sonst vendor/ffmpeg/<plattform>-<arch>, sonst PATH. */
 function ffmpegPath() {
@@ -111,25 +112,10 @@ app.whenReady().then(() => {
   }));
   const licenseFile = path.join(app.getPath('userData'), 'license.lzlizenz');
   const server = createServer({ displays, outDir, ffmpeg: ffmpegPath(), reveal, lyricsDir, licenseFile });
-  // Chromium speichert Designs pro Origin. Den zufälligen Port nach Möglichkeit wiederverwenden.
-  const portFile = path.join(app.getPath('userData'), 'studio-port');
-  let port = 0;
-  try {
-    const saved = Number(fs.readFileSync(portFile, 'utf8'));
-    if (Number.isInteger(saved) && saved >= 1024 && saved <= 65535) port = saved;
-  } catch { /* erster Start */ }
-  server.on('error', (err) => {
-    if (!port || err.code !== 'EADDRINUSE') throw err;
-    port = 0;
-    server.listen(0, '127.0.0.1');
-  });
-  server.once('listening', () => {
-    const actual = server.address().port;
-    try { fs.writeFileSync(portFile, String(actual)); } catch (err) { console.warn(err.message); }
-    base = `http://127.0.0.1:${actual}/`;
+  listenStudio(server, path.join(app.getPath('userData'), 'studio-port'), (url) => {
+    base = url;
     createWindow();
   });
-  server.listen(port, '127.0.0.1');
   app.on('activate', () => { if (!win && base) createWindow(); });
 });
 

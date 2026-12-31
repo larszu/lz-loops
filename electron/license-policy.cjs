@@ -15,7 +15,7 @@ function safe(e) {
   return { gueltig, grund, edition, verlaengerungFuerNeuere, ...(lizenz ? { lizenz: { produkt: lizenz.produkt, updatesBis: lizenz.updatesBis } } : {}) };
 }
 function createLicensePolicy({ required = REQUIRED, file, webDir = path.join(__dirname, '..', 'web'), testKeys, testReleaseDate } = {}) {
-  let result = null, serial = Promise.resolve(), modules;
+  let result = null, serial = Promise.resolve(), modules, basicLooks = [];
   const load = () => modules ||= Promise.all([
     import(pathToFileURL(path.join(webDir, 'lizenz-app.js')).href),
     import(pathToFileURL(path.join(webDir, 'lizenz', 'index.js')).href),
@@ -26,7 +26,8 @@ function createLicensePolicy({ required = REQUIRED, file, webDir = path.join(__d
   }
   async function reload() {
     if (!required) return;
-    await load(); // Missing verifier is a hard error in an explicitly paid build.
+    const [app] = await load(); // Missing verifier is a hard error in an explicitly paid build.
+    basicLooks = app.BASIS_LOOKS;
     if (!file) return;
     try {
       const st = fs.statSync(file);
@@ -69,6 +70,8 @@ function createLicensePolicy({ required = REQUIRED, file, webDir = path.join(__d
       return { ...status(), attempt: safe(result) };
     }); },
     remove() { return enqueue(async()=>{ await ready; if (required && file) { markMigrated(); fs.rmSync(file,{force:true}); } result=null; return status(); }); },
+    freeExport() { return required && !result?.gueltig; },
+    look(id) { if (required && id && !basicLooks.includes(id)) this.require('diesen Look'); },
     require(feature) { if (required && !result?.gueltig) throw new LicenseDenied(feature); },
     dimensions(w,h) { if (Math.max(w,h)>1920 || Math.min(w,h)>1080) this.require('4K/hochauflösenden Export'); },
     codec(name) { if (name!=='h264') this.require('Export als '+name); },
