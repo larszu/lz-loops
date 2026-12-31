@@ -70,7 +70,15 @@ Wenn du ein Lyrics-Projekt unter demselben Namen erneut speicherst, bewahrt LZ L
 2. Wähle die Sicherung anhand von Dateiname und Sicherungszeit. Sie öffnet sich als Kopie mit einer eigenen Kennung. Prüfe Text, Zeiten und Medien.
 3. Klicke **Speichern**, um die Kopie als neues Projekt abzulegen. Die bisherige Projektdatei bleibt erhalten.
 
-Pro Datei gibt es eine Vorgängerversion mit der Endung `.lyricstudio.json.lz-prev`. Sie verweist auf dieselben lokalen Medien. Sichere für den Wechsel auf einen anderen Rechner zusätzlich den Medienordner. Änderungen seit der letzten erfolgreichen Sicherung können bei einem Absturz verloren gehen.
+Pro Datei gibt es eine Vorgängerversion mit der Endung `.lyricstudio.json.lz-prev`. Sie verweist auf dieselben lokalen Medien. Für den Wechsel auf einen anderen Rechner kannst du ein Projektpaket anlegen. Änderungen seit der letzten erfolgreichen Sicherung können bei einem Absturz verloren gehen.
+
+### Ein Lyrics-Projekt mitnehmen
+
+1. Lade das Projekt und warte, bis das Audio vollständig geladen ist. Öffne **Lyrics → Öffnen → Projektpaket** und klicke **Paket speichern**. Wähle einen Zielordner. Die App legt darin einen neuen Ordner an.
+2. Kopiere den vollständigen neuen Ordner auf den Zielrechner. Er enthält das Projekt mit eingebetteten Bildern und Schriften, gegebenenfalls das lokale Audio, Hinweise zu Nutzungsrechten und Prüfsummen. Installiere benötigte Systemschriften auch auf dem Zielrechner. Gib nur Inhalte weiter, für die du die passenden Rechte hast.
+3. Wähle **Paket öffnen** und den Ordner, in dem `Paket.json` liegt. LZ Loops prüft die Dateien und öffnet das Projekt als Kopie. Prüfe die Wiedergabe und speichere die Kopie unter einem neuen Namen.
+
+Der Bereich erscheint in Umgebungen mit Unterstützung für die lokale Ordnerauswahl. **Als Datei herunterladen** sichert weiterhin nur die Projektdatei. Bewahre dann auch den zugehörigen Medienordner auf. Ein Projektpaket enthält keine Softwarelizenz. Die Prüfsummen erkennen unvollständige Kopien. Öffne nur Pakete aus vertrauenswürdigen Quellen.
 
 ## Free und Pro
 

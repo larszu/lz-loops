@@ -3,6 +3,7 @@ import { createScroller, scrolls, scrollStyle, scrollDefaults, scrollFields, ord
 import { setLead, leadLabel } from './anticipation.mjs';
 import { trainRecording } from './listen.mjs';
 import { setupSpeech } from './speech.js';
+import { saveFolder, loadFolder } from './project-folder.mjs';
 import { savedSource } from './create.js';
 // LZ Loops · Lyrics – Timeline-Editor für Songtexte als transparente Ebenen in Resolume.
 // Herkunft: Lyrics Studio (resolume-lyrics). Neu hier: Loops aus dem Studio als Hintergrund,
@@ -1365,6 +1366,51 @@ $('#oClose').onclick = () => $('#dOpen').close();
 $('#oFile').onclick = () => $('#fOpen').click();
 $('#oSaveAs').onclick = async () => { const n = await ask('Speichern unter', { text: 'Projektname', value: P.name || 'lyrics', ok: 'Speichern' }); if (n) { $('#dOpen').close(); saveProject(n.trim() || 'lyrics'); } };
 $('#oDownload').onclick = downloadProject;
+if (typeof window.showDirectoryPicker === 'function') {
+  const status = $('#oBundleStatus'), save = $('#oBundleSave'), open = $('#oBundleOpen');
+  $('#oBundle').hidden = false;
+  async function bundle(saving) {
+    save.disabled = open.disabled = true;
+    const dialog = $('#dOpen');
+    const controller = new AbortController();
+    const cancel = () => controller.abort();
+    dialog.addEventListener('close', cancel, { once:true });
+    try {
+      status.textContent = '';
+      const dir = await window.showDirectoryPicker({ mode:saving ? 'readwrite' : 'read' });
+      if (saving) {
+        status.textContent = 'Paket wird gespeichert …';
+        const copy = structuredClone(P);
+        if (copy.audio && loadedAudioId !== copy.audio.id)
+          throw Error('Das Audio ist nicht vollständig geladen. Bitte neu laden.');
+        const name = await saveFolder(dir, copy, audioFile);
+        status.textContent = 'Gespeichert in ' + name;
+      } else {
+        status.textContent = 'Dateien werden geprüft …';
+        const { project, audio } = await loadFolder(dir);
+        controller.signal.throwIfAborted();
+        if (audio) {
+          const saved = await api('/media?name=' + encodeURIComponent(audio.name),
+            {method:'POST', body:audio, signal:controller.signal});
+          if (saved.id !== project.audio.id) throw Error('Audio passt nicht zum Projekt.');
+        }
+        controller.signal.throwIfAborted();
+        project.recoveryId = uid();
+        project.name = 'Kopie-' + uid() + '-' + (project.name || 'Lyrics');
+        dialog.close();
+        openProjectData(project);
+        status.textContent = '';
+      }
+    } catch (error) {
+      status.textContent = error.name === 'AbortError' ? 'Vorgang abgebrochen.' : 'Projektpaket: ' + error.message;
+    } finally {
+      dialog.removeEventListener('close', cancel);
+      save.disabled = open.disabled = false;
+    }
+  }
+  save.onclick = () => bundle(true);
+  open.onclick = () => bundle(false);
+}
 $('#oReveal').onclick = () => postJSON('/reveal', { path: $('#oFolder').textContent }).catch((e) => note('Ordner zeigen', e.message));
 $('#fOpen').onchange = (e) => { const f = e.target.files[0]; if (!f) return; f.text().then((s) => { $('#dOpen').close(); openProjectData(s); }); e.target.value = ''; };
 

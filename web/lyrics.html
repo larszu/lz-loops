@@ -200,6 +200,15 @@
   <h2>Projekt öffnen</h2>
   <p class="hinweis">Projektordner: <span id="oFolder"></span></p>
   <ul id="oList" class="liste ly-projekte"></ul>
+  <details id="oBundle" hidden>
+    <summary>Projektpaket</summary>
+    <p class="hinweis">Kopiert das aktuelle Projekt mit lokalem Audio und eingebetteten Bildern und Schriften in einen neuen Ordner. Nur Material mit passenden Rechten weitergeben. Öffnen lädt eine Kopie.</p>
+    <div class="zeile">
+      <button class="btn" id="oBundleSave">Paket speichern</button>
+      <button class="btn" id="oBundleOpen">Paket öffnen</button>
+    </div>
+    <p id="oBundleStatus" class="hinweis" role="status"></p>
+  </details>
   <details id="oRecovery" hidden>
     <summary>Vorherige Fassungen</summary>
     <p class="hinweis">Öffne eine Sicherung als Kopie. Das aktuelle Projekt bleibt auf der Festplatte erhalten.</p>
