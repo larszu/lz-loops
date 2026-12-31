@@ -1,11 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash, generateKeyPairSync, sign } from 'node:crypto';
-import { mkdtempSync, writeFileSync, readFileSync, readdirSync, rmSync } from 'node:fs';
+import { createPackage } from '@electron/asar';
+import { mkdirSync, mkdtempSync, writeFileSync, readFileSync, readdirSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { Readable } from 'node:stream';
 import { namesByPlatform } from '../scripts/verify-release.mjs';
+import { builds, record } from '../scripts/update-record.mjs';
 import { buildManifest } from '../scripts/update-manifest.mjs';
 import manifest from '../electron/update-manifest.cjs';
 
@@ -28,7 +30,7 @@ function signed(version = '0.3.0', date = '2026-12-28', edit = () => {}) {
 
 test('Signierwerkzeug prüft alle sechs Pakete und die vorhandenen Release-Metadaten', async t => {
   const root = folder(t);
-  const info = { version: '0.3.0', date: '2026-12-28', packagedDate: '2026-12-28', notes: 'Test' };
+  const info = { version: '0.3.0', date: '2026-12-28', commit: 'a'.repeat(40), notes: 'Test' };
   const sha512 = digest('sha512').digest('base64');
   for (const cfg of Object.values(namesByPlatform('v' + info.version))) {
     for (const file of cfg.packages) {
@@ -38,6 +40,22 @@ test('Signierwerkzeug prüft alle sechs Pakete und die vorhandenen Release-Metad
     const files = cfg.updates.map(url => ({ url, size: data.length, sha512 }));
     writeFileSync(join(root, cfg.metadata), JSON.stringify({ version: info.version, files, path: files[0].url, sha512 }));
   }
+  const source = join(root,'source');
+  const mcp = join(root,'lz-mcp');
+  const pkg = { name:'lz-loops', version:info.version, lzLicenseMode:'legacy' };
+  const license = "export const RELEASE_DATUM = '" + info.date + "';\n";
+  for (const dir of [source,mcp]) {
+    mkdirSync(join(dir,'web'),{recursive:true});
+    writeFileSync(join(dir,'package.json'),JSON.stringify(pkg));
+    writeFileSync(join(dir,'web','lizenz-app.js'),license);
+  }
+  const asar = join(root,'app.asar');
+  await createPackage(source,asar);
+  for (const target of builds) {
+    const report = await record(root,asar,target,info.commit);
+    assert.equal(report.date, info.date);
+    writeFileSync(join(root,target+'.json'),JSON.stringify(report));
+  }
   const envelope = await buildManifest(root, info, privateKey, publicKey);
   for (const target of manifest.targets(info.version)) {
     const offer = manifest.selectUpdate([envelope], { ...options, ...target });
@@ -45,8 +63,26 @@ test('Signierwerkzeug prüft alle sechs Pakete und die vorhandenen Release-Metad
     assert.equal(offer.sha256, digest('sha256').digest('hex'));
     assert.equal(offer.notes, info.notes);
   }
-  await assert.rejects(buildManifest(root, { ...info, packagedDate: '2026-12-27' }, privateKey, publicKey), /Lizenzdatum/);
+  await assert.rejects(buildManifest(root, { ...info, date: '2026-12-27' }, privateKey, publicKey), /Lizenzdatum/);
   await assert.rejects(buildManifest(root, info, privateKey, generateKeyPairSync('ed25519').publicKey), /Signatur/);
+  await assert.rejects(buildManifest(root, { ...info, commit:'b'.repeat(40) }, privateKey, publicKey), /Bau für/);
+  const mac = join(root,'darwin-arm64.json');
+  const report = JSON.parse(readFileSync(mac));
+  for (const [edit,expected] of [
+    [r => r.date = '2026-12-29', /Lizenzdatum/],
+    [r => r.version = '0.2.9', /Bau für/],
+    [r => r.target = 'darwin-x64', /Bau für/],
+    [r => r.files.pop(), /Unvollständiger/],
+    [r => r.files[0].sha256 = 'f'.repeat(64), /Bauprotokoll/],
+  ]) {
+    const copy = structuredClone(report);
+    edit(copy);
+    writeFileSync(mac,JSON.stringify(copy));
+    await assert.rejects(buildManifest(root, info, privateKey, publicKey),expected);
+  }
+  writeFileSync(mac,JSON.stringify(report));
+  writeFileSync(join(mcp,'web','lizenz-app.js'),license.replace('28','29'));
+  await assert.rejects(record(root,asar,'linux-x64',info.commit),/Lizenzmodul/);
   writeFileSync(join(root, 'LZ.Loops-0.3.0.AppImage'), 'wrong');
   await assert.rejects(buildManifest(root, info, privateKey, publicKey), /Size mismatch/);
 });
