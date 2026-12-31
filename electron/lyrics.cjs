@@ -732,7 +732,8 @@ function createLyrics({ dataDir = process.env.LZ_LOOPS_LYRICS_DATA || defaultDat
 
   function close() { fs.rmSync(work, { recursive: true, force: true }); }
 
-  return { handle, close, dirs: DIRS, LCODECS };
+  const isBusy = () => recognizing || exports.size > 0 || [...jobs.values()].some(job => job.state === 'running');
+  return { handle, close, dirs: DIRS, LCODECS, isBusy };
 }
 
 module.exports = { which, createLyrics, LCODECS, zipFolder, crc32, fontFamilies, safe, defaultDataDir };

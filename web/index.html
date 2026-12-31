@@ -239,6 +239,27 @@
   </form>
 </dialog>
 
+<template id="update-controls">
+  <button class="btn ghost" id="update-open">Updates</button>
+  <dialog id="update-dialog">
+    <h2>Updates</h2>
+    <p id="update-current"></p>
+    <label><input id="update-auto" type="checkbox"> Beim Start nach Updates suchen</label>
+    <p class="hinweis" id="update-privacy"></p>
+    <section id="update-release" hidden>
+      <h3 id="update-version"></h3>
+      <p id="update-package"></p>
+      <p id="update-notes"></p>
+    </section>
+    <p id="update-status" role="status"></p>
+    <div class="dialog-aktionen">
+      <button class="btn ghost" id="update-check">Nach Updates suchen</button>
+      <button class="btn" id="update-cancel" hidden>Abbrechen</button>
+      <button class="btn primaer" id="update-next" hidden>Herunterladen</button>
+    </div>
+  </dialog>
+</template>
+
 <dialog id="lizenz-dialog">
   <form method="dialog">
     <h2>LZ Loops Pro</h2>

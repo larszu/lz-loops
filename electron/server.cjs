@@ -189,7 +189,10 @@ function createServer({ webDir = path.join(__dirname, '..', 'web'), outDir = def
   }
 
   const deck = require('./deck.cjs').createDeck();
+  let activeWrites = 0;
   const server = http.createServer(async (req, res) => {
+    const writing = req.method === 'POST';
+    if (writing) activeWrites++;
     try {
       const host = req.headers.host;
       if (!/^(127\.0\.0\.1|localhost)(:\d+)?$/i.test(host) ||
@@ -292,8 +295,12 @@ function createServer({ webDir = path.join(__dirname, '..', 'web'), outDir = def
       send(res, 404, { error: 'unbekannt' });
     } catch (e) {
       if (!res.headersSent) send(res, e instanceof LicenseDenied ? 403 : e instanceof UserError ? 400 : 500, { error: e.message });
+    } finally {
+      if (writing) activeWrites--;
     }
   });
+  server.licensePolicy = licensePolicy;
+  server.busyForUpdates = () => activeWrites > 0 || jobs.size > 0 || deck.isActive() || lyrics.isBusy();
   server.outDir = outDir;
   server.lyricsDirs = lyrics.dirs;
   server.on('close', () => {deck.stop();lyrics.close();});

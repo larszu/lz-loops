@@ -58,6 +58,17 @@ function createLicensePolicy({ required = REQUIRED, file, webDir = path.join(__d
   }
   return {
     required, file, ready, status, reload,
+    // Main process only. No raw license in HTTP status or IPC responses.
+    licenseForUpdate(date) { return enqueue(async () => {
+      await ready;
+      if (!required || !file) throw new LicenseDenied('dieses Update');
+      const st = fs.lstatSync(file, { throwIfNoEntry: false });
+      if (!st?.isFile() || st.size > MAX_LICENSE) throw new LicenseDenied('dieses Update');
+      const raw = fs.readFileSync(file, 'utf8').trim();
+      const verified = await check(raw);
+      if (!usable(verified) || verified.lizenz.updatesBis < date) throw new LicenseDenied('dieses Update');
+      return raw;
+    }); },
     install(raw) { return enqueue(async () => {
       await ready;
       if (!required) return { ...status(), attempt: null };

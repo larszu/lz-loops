@@ -95,6 +95,6 @@ function createDeck(
     await ack;
     return {};
   }
-  return { request, stop };
+  return { request, stop, isActive: () => Boolean(active) };
 }
 module.exports = { createDeck, bytes };
