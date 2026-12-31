@@ -3,6 +3,7 @@
 import { pruefeLizenz, setzeLizenz, setzeLizenzpflicht, istPro, darf, lizenzpflicht, lizenzZustand, meldung } from './lizenz/index.js';
 
 export const PRODUKT = 'lz-loops';
+export const BASIS_LOOKS = Object.freeze(['strom', 'verlauf']);
 export const KAUFEN = 'https://lizenz.zumpelars.de/kaufen/lz-loops';
 
 // Erscheinungsdatum dieser Version: Lizenzen mit Updates bis mindestens zu diesem Tag schalten sie frei.
@@ -50,11 +51,7 @@ export async function removeOfficial({speicher=globalThis.localStorage,fetcher=g
   entfernen({speicher});
 }
 
-// Der öffentliche Katalog bleibt lizenzpflicht:false; nur der ausdrücklich interne Paketmodus schaltet
-// die bestätigte lokale Serverprüfung ein. PRO_TEXTE ist der bisherige Exportumfang, im Paid-Preview
-// zusätzlich Lyrics/DeckLink/LTC/Key-Fill, Videowand und MCP. Basis-Looks und Wasserzeichen sind offen
-// (Issue #11). Der interne Preview ist kein freigegebener Verkaufs-Bau.
-
+// Nur der interne Testbau aktiviert die lokale Prüfung. Der öffentliche Katalog bleibt unverändert.
 /** Pro-Funktionen, die diese Version bei aktiver Lizenzpflicht sperrt, mit Text für den Lizenzdialog. */
 export const PRO_TEXTE = Object.freeze({
   'export-prores': 'Export als ProRes',
@@ -70,7 +67,7 @@ export function darfFunktion(funktion) {
 
 /** Texte der Funktionen, die erst Pro freischaltet (leer, solange die Lizenzpflicht aus ist). */
 export function proVorteile() {
-  return lizenzpflicht(PRODUKT) ? [...Object.values(PRO_TEXTE), ...(official ? ['Lyrics einschließlich LTC/Key-Fill/DeckLink','Videowand und Display-Mapping','MCP'] : [])] : [];
+  return lizenzpflicht(PRODUKT) ? [...Object.values(PRO_TEXTE), ...(official ? ['Alle 13 Looks', 'Exporte ohne Wasserzeichen', 'Lyrics mit Hintergründen, Audio-Timing, Live, LTC, Key/Fill und DeckLink','Videowand und Display-Mapping','MCP'] : [])] : [];
 }
 
 /** Codec im Exportdialog → Funktion im Katalog. */

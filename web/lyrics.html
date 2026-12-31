@@ -2,6 +2,7 @@
 <html lang="de">
 <head>
 <meta charset="utf-8">
+<meta name="lz-loops-license-mode" content="legacy">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>LZ Loops · Lyrics</title>
 <link rel="stylesheet" href="app.css">
@@ -174,15 +175,23 @@
   <div class="dialog-aktionen"><button class="btn ghost" id="iCancel">Abbrechen</button><button class="btn primaer" id="iGo">Importieren</button></div>
 </dialog>
 
+<dialog id="dLyricsPro" class="ly-dialog">
+  <h2>Lyrics mit Pro</h2>
+  <p>Free enthält die Text-Timeline und H.264- und PNG-Exporte bis Full HD mit Wasserzeichen.</p>
+  <p>Für Audio, Hintergründe und Live-Ausgabe spiele deine Pro-Lizenz im Loop-Studio ein.</p>
+  <div class="dialog-aktionen"><button class="btn primaer" id="lyrics-license">Lizenzdialog öffnen</button></div>
+</dialog>
+
 <dialog id="dExport" class="ly-dialog">
   <h2>Export für Resolume</h2>
   <p class="hinweis" id="exInfo"></p>
+  <p class="hinweis" id="exFree" hidden>Free exportiert Text bis Full HD mit LZ-Loops-Wasserzeichen. H.264 ist in Free stumm.</p>
   <fieldset class="formate"><legend>Formate</legend>
     <label><input type="checkbox" value="hap_alpha"> HAP Alpha .mov <small>empfohlen, Win+Mac, GPU</small></label>
     <label><input type="checkbox" value="prores4444"> ProRes 4444 mit Alpha .mov <small>Win+Mac, höchste Qualität</small></label>
     <label><input type="checkbox" value="hap"> HAP ohne Alpha .mov <small>deckende Hintergründe</small></label>
     <label><input type="checkbox" value="png_seq"> PNG-Sequenz mit Alpha <small>universell</small></label>
-    <label><input type="checkbox" value="h264_preview"> MP4-Vorschau mit Ton <small>nur zur Kontrolle</small></label>
+    <label><input type="checkbox" value="h264_preview"> <span id="mp4-label">MP4-Vorschau mit Ton</span> <small>nur zur Kontrolle</small></label>
   </fieldset>
   <fieldset class="formate"><legend>Aufteilung</legend>
     <label><input type="checkbox" id="exCombined" checked> Alle Ebenen in einer Datei</label>

@@ -91,7 +91,7 @@ function createServer({ webDir = path.join(__dirname, '..', 'web'), outDir = def
   }
 
   const jobs = new Map();
-  const lyrics = createLyrics({ dataDir: lyricsDir, ffmpeg, getEncoders, h264FallbackPaths, reveal, licenseFile });
+  const lyrics = createLyrics({ dataDir: lyricsDir, ffmpeg, getEncoders, h264FallbackPaths, reveal, licenseFile, licensePolicy });
 
   function startJob(spec) {
     const w = Math.trunc(spec.width), h = Math.trunc(spec.height), frames = Math.trunc(spec.frames);
@@ -100,6 +100,7 @@ function createServer({ webDir = path.join(__dirname, '..', 'web'), outDir = def
     const codecs = (spec.codecs || []).filter((c) => Object.hasOwn(CODECS,c));
     if (!codecs.length) throw new UserError('Kein Format gewählt');
     licensePolicy.dimensions(w,h);
+    licensePolicy.look(spec.look);
     for (const codec of codecs) licensePolicy.codec(codec);
     const missing = codecs.filter((c) => !canWrite(CODECS[c])).map((c) => CODECS[c].label);
     if (missing.length) throw new UserError(`ffmpeg kann nicht schreiben: ${missing.join(', ')}${codecs.includes('h264') && !h264() ? '. ' + MISSING : ''}`);
@@ -109,7 +110,7 @@ function createServer({ webDir = path.join(__dirname, '..', 'web'), outDir = def
     }
     fs.mkdirSync(outDir, { recursive: true });
     const stem = `${safeName(spec.name)}_${w}x${h}_${String(spec.fps).replace('.', ',')}fps`;
-    const job = { w, h, frames, frameBytes: w * h * 4, received: 0, procs: [], failed: null };
+    const job = { watermark: licensePolicy.freeExport(), w, h, frames, frameBytes: w * h * 4, received: 0, procs: [], failed: null };
     for (const c of codecs) {
       const file = uniquePath(outDir, codecs.length === 1 ? stem : `${stem}_${c}`, CODECS[c].ext);
       fs.writeFileSync(file, ''); // Namen sofort belegen
@@ -132,6 +133,8 @@ function createServer({ webDir = path.join(__dirname, '..', 'web'), outDir = def
   async function writeFrame(job, data) {
     if (data.length !== job.frameBytes) throw new UserError(`Bild hat ${data.length} statt ${job.frameBytes} Bytes`);
     if (job.received >= job.frames) throw new UserError('Mehr Bilder als angekündigt');
+    if (job.watermark) require('./watermark.cjs').stamp(data, job.w, job.h, true);
+    else licensePolicy.require('Export ohne Wasserzeichen');
     const abort = (p) => new Error(`ffmpeg (${CODECS[p.codec].label}) abgebrochen: ${p.err.slice(-600)}`);
     await Promise.all(job.procs.map(async (p) => {
       if (p.exit !== null) throw abort(p);
@@ -179,7 +182,7 @@ function createServer({ webDir = path.join(__dirname, '..', 'web'), outDir = def
     if (!file.startsWith(path.normalize(webDir + path.sep))) { res.writeHead(403); return res.end(); }
     fs.readFile(file, (err, data) => {
       if (err) { res.writeHead(404); return res.end('Nicht gefunden'); }
-      if (licensePolicy.required && path.basename(file).toLowerCase()==='index.html') data=Buffer.from(data.toString('utf8').replace('name="lz-loops-license-mode" content="legacy"','name="lz-loops-license-mode" content="paid-preview"'));
+      if (licensePolicy.required && ['index.html','lyrics.html','ausgabe.html'].includes(path.basename(file).toLowerCase())) data=Buffer.from(data.toString('utf8').replace('name="lz-loops-license-mode" content="legacy"','name="lz-loops-license-mode" content="paid-preview"'));
       res.writeHead(200, { 'Content-Type': MIME[path.extname(file)] || 'application/octet-stream', 'Cache-Control': 'no-store' });
       res.end(data);
     });
@@ -207,7 +210,9 @@ function createServer({ webDir = path.join(__dirname, '..', 'web'), outDir = def
       }
       // A license removed during an export must not prevent cancelling partial files or stopping hardware.
       const cleanup = req.method === 'POST' && req.headers.origin === 'http://'+host && (/^\/api\/lyrics\/export\/\w+\/cancel$/.test(pathname) || pathname === '/api/lyrics/deck/stop');
-      if (!cleanup && (pathname.startsWith('/api/lyrics/') || pathname === '/lyrics.html' || pathname === '/captions.html')) licensePolicy.require('Lyrics');
+      const basicLyrics = /^\/api\/lyrics\/(ping|diag|fonts|projects|project|save|reveal|download|export\/(start|\w+\/(frame|clip|task-end|finish|cancel)))$/.test(pathname);
+      if (!cleanup && ((pathname.startsWith('/api/lyrics/') && !basicLyrics) || pathname === '/captions.html'))
+        licensePolicy.require('Lyrics Live, Audio und Medien');
       if (pathname === '/api/displays' || (pathname === '/ausgabe.html' && (url.searchParams.has('wall') || url.searchParams.has('display')))) licensePolicy.require('Videowand');
       if (url.pathname.startsWith('/api/lyrics/deck/')) {
         const action=url.pathname.split('/').pop();
@@ -260,13 +265,18 @@ function createServer({ webDir = path.join(__dirname, '..', 'web'), outDir = def
         return send(res, r.errors.length ? 500 : 200, r);
       }
       if (url.pathname === '/api/still') {
-        const data = await readBody(req, 512 * 1024 * 1024);
+        let data = await readBody(req, licensePolicy.freeExport() ? 16 * 1024 * 1024 : 512 * 1024 * 1024);
         if (data.subarray(0, 4).toString('latin1') !== '\x89PNG') throw new UserError('Kein PNG');
         if (licensePolicy.required) {
           if (data.length < 33 || !data.subarray(0,8).equals(Buffer.from('89504e470d0a1a0a','hex')) || data.readUInt32BE(8)!==13 || data.toString('ascii',12,16)!=='IHDR') throw new UserError('Ungültiges PNG');
           const w = data.readUInt32BE(16), h = data.readUInt32BE(20);
           if (!(w>0 && h>0 && w<=8192 && h<=8192)) throw new UserError('Bildgröße ungültig');
           licensePolicy.dimensions(w,h);
+          licensePolicy.look(url.searchParams.get('look'));
+          if (licensePolicy.freeExport()) {
+            try { data = require('./watermark.cjs').stampPng(data, licensePolicy); }
+            catch { throw new UserError('Ungültiges PNG'); }
+          }
         }
         fs.mkdirSync(outDir, { recursive: true });
         const file = uniquePath(outDir, safeName(url.searchParams.get('name') || 'standbild'), '.png');

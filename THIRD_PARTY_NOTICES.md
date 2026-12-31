@@ -13,6 +13,7 @@ Die Installer liefern die vollständigen Lizenztexte als `legal/THIRD_PARTY_NOTI
 | Electron (nur in den Installern) | electronjs.org | MIT, Chromium-Lizenzen in `legal/` |
 | `@modelcontextprotocol/server`, `@modelcontextprotocol/core` (MCP-Schnittstelle) | npm, Anthropic PBC | Apache-2.0 |
 | `zod` | npm, Colin McDonnell | MIT |
+| `pngjs` (PNG-Exporte mit Wasserzeichen) | npm, Luke Page, Kuba Niegowski und Mitwirkende | MIT |
 | DeckLink-SDK-Header (nur macOS, übersetzt in `bin/lz-deck-out`) | Blackmagic Design, Kopie aus obsproject/obs-studio (`scripts/decklink-sdk.json`) | freie Lizenz der SDK-Header, siehe `licenses/decklink-sdk-headers.txt` |
 | Logo (`web/brand/`) | Lars Zumpe Medienproduktion | alle Rechte vorbehalten |
 

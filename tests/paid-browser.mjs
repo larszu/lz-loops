@@ -30,7 +30,7 @@ async function stop(server) {
 }
 async function free(page) {
   await page.waitForFunction(() => document.querySelector('#formate input[value=h264]')?.checked &&
-    document.querySelector('#lyrics .pro-hinweis'));
+    document.querySelector('#wall-open .pro-hinweis'));
   assert.equal(await page.textContent('#lizenz'), 'Free');
   assert.equal(await page.isDisabled('#formate input[value=prores]'), true);
 }
@@ -53,7 +53,8 @@ try {
   const first = await start();
   await page.goto(first);
   await free(page);
-  for (const [selector, name] of [['#wall-open', 'Displays'], ['#lyrics', 'Lyrics']]) {
+  assert.deepEqual(await page.locator('#looks .karte:not(:has(.pro-hinweis))').evaluateAll(cards => cards.map(c => c.dataset.look)), ['strom','verlauf']);
+  for (const [selector, name] of [['#wall-open', 'Displays'], ['[data-look=schleier]', 'Schleier']]) {
     assert.equal(await page.textContent(selector + ' .pro-hinweis'), 'Pro');
     await page.focus(selector);
     await page.keyboard.press('Enter');
@@ -64,11 +65,33 @@ try {
     assert.equal(page.context().pages().length, 1);
     await page.keyboard.press('Escape');
   }
+  const opening = page.waitForEvent('popup');
   await page.click('#lyrics');
+  const freeLyrics = await opening;
+  await freeLyrics.waitForFunction(() => window.LS?.P);
+  if (await freeLyrics.isVisible('.ly-tlbar .tools-toggle')) await freeLyrics.click('.ly-tlbar .tools-toggle');
+  await freeLyrics.click('#bAddText');
+  assert.equal(await freeLyrics.evaluate(() => window.LS.P.layers.filter(l => l.type === 'text').length), 2);
+  await freeLyrics.click('#bLive');
+  await freeLyrics.waitForSelector('#dLyricsPro[open]');
+  assert.equal(await freeLyrics.isVisible('#dLive'), false);
+  await freeLyrics.keyboard.press('Escape');
+  await freeLyrics.click('#bExport');
+  await freeLyrics.waitForFunction(() => document.querySelector('#dExport input[value=prores4444]').disabled);
+  assert.equal(await freeLyrics.isEnabled('#dExport input[value=png_seq]'), true);
+  assert.equal(await freeLyrics.isEnabled('#dExport input[value=h264_preview]'), true);
+  assert.equal(await freeLyrics.isVisible('#exFree'), true);
+  await freeLyrics.keyboard.press('Escape');
+  await freeLyrics.click('#bLive');
+  await freeLyrics.click('#lyrics-license');
+  await page.waitForSelector('#lizenz-dialog[open]');
   await page.click('#lizenz-dialog summary');
   await page.fill('#lizenz-feld', license);
   await page.click('#lizenz-einspielen');
   await pro(page);
+  await freeLyrics.waitForFunction(() => !document.getElementById('bLive').classList.contains('lyrics-pro'));
+  assert.equal(await freeLyrics.evaluate(() => window.LS.P.layers.filter(l => l.type === 'text').length), 2);
+  await freeLyrics.close();
   assert.equal(await page.inputValue('#lizenz-feld'), '');
   await page.click('#wall-open');
   await page.waitForSelector('#wall[open]');

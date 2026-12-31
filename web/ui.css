@@ -743,6 +743,25 @@ a.btn {
   justify-content: center;
   text-decoration: none;
 }
+#look-gesperrt {
+  max-width: 32ch;
+  color: white;
+  text-align: center;
+}
+#vorschau[hidden] { display: none; }
+.karte:has(.pro-hinweis) { position: relative; }
+.karte .pro-hinweis {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  color: white;
+  background: #121b2f;
+}
+.lyrics-pro::after {
+  content: 'Pro';
+  font-size: .75em;
+  font-weight: 700;
+}
 .pro-hinweis {
   font-size: .72em;
   font-weight: 700;
