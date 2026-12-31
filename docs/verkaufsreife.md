@@ -27,7 +27,11 @@ Bewertung der ausgelieferten Teile:
 
 Öffentliche Builds werden weiter manuell von der Release-Seite aktualisiert. Die vorhandenen Blockmaps und YAML-Dateien enthalten keine vertrauenswürdige Signatur des Veröffentlichungstermins. Für interne Desktop-Tests gibt es eine [abschaltbare Suche mit signiertem Katalog](update-pruefung.md). Sie ist ohne fest eingebauten Dienst und öffentlichen Update-Schlüssel inaktiv. Eine geprüfte Datei lässt sich im Download-Ordner anzeigen. Die Installation bleibt manuell. Produktionssignierung, Freigabe und Plattformabnahme stehen aus.
 
-In der öffentlichen Version liegen Designs und Lizenz im `localStorage` des Studios, gebunden an den Ursprung `http://127.0.0.1:<port>`. `electron/main.cjs` merkt sich den Port in `userData/studio-port` und nimmt ihn beim nächsten Start wieder. Ist er belegt, startet das Studio auf einem anderen Port und zeigt dann leere Designs und Free, bis der alte Port wieder frei ist. Lyrics-Projekte liegen als Dateien unter `Dokumente/LZ Loops/Lyrics` und sind davon nicht betroffen. In der [internen Vorschau](paid-preview.md) bleibt die eingespielte Lizenz bei einem Portwechsel erhalten. Designs bleiben weiterhin an den Browser-Ursprung gebunden.
+## Lokale Daten beim Neustart
+
+Die Desktop-App merkt sich den Port in `userData/studio-port`. Ist er belegt, lauscht der eigene Server vorübergehend auf einem freien Port. Electron leitet Studio-Anfragen intern dorthin und behält für alle Fenster die gespeicherte Adresse bei. Damit haben Entwürfe, Designs, Display-Zuordnungen und Bilder in IndexedDB weiterhin denselben Ursprung. Beim nächsten Start versucht die App wieder den gespeicherten Port. Die [interne Vorschau](paid-preview.md) verwahrt die Lizenz zusätzlich unabhängig vom Port im Profil.
+
+Diese Änderung führt getrennte Datenbestände früherer Versionen nicht nachträglich zusammen. Im separaten Webbrowser hängt der Speicher weiterhin von Profil und Adresse ab. Lyrics-Projektdateien liegen unter `Dokumente/LZ Loops/Lyrics`.
 
 ## Absturzverhalten
 
