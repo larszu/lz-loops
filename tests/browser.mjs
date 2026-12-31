@@ -215,6 +215,9 @@ try {
   await lizenzpflichtProbe(page);
   await page.evaluate(() => document.querySelectorAll('#formate input').forEach((i) => { i.checked = i.value === 'h264' && !i.disabled; i.dispatchEvent(new Event('change')); }));
   if (await page.isDisabled('#rendern')) throw new Error('Rendern gesperrt: ' + await page.textContent('#ausgabe-info') + ' / ' + await page.textContent('#server-hinweis'));
+  // Die Wiedergabe ist oben geprüft. Vor dem Export anhalten, damit nach dem
+  // letzten Bild keine neue WebGL-Schleife das Bildschirmfoto blockiert.
+  if (await page.getAttribute('#play', 'aria-label') === 'Pause') await page.click('#play');
   await page.click('#rendern');
   await page.waitForFunction(() => document.querySelectorAll('#ergebnisse li').length > 0 || (!document.querySelector('#toast').hidden && !/fertig/.test(document.querySelector('#toast').textContent)), null, { timeout: 300000 })
     .catch(async (e) => { throw new Error(`${e.message} – Stand: ${await page.textContent('#fortschritt-text')}`); });
@@ -224,7 +227,6 @@ try {
   if (!files.some((f) => f.endsWith('.mp4'))) fail('kein MP4 geschrieben');
   await page.screenshot({ path: join(out, 'studio.png') });
   console.log('Bildschirmfoto:', join(out, 'studio.png'));
-  if (await page.getAttribute('#play', 'aria-label') === 'Pause') await page.click('#play');
   const popup = page.waitForEvent('popup');
   await page.click('#lyrics');
   const lyrics = await popup;
