@@ -6,17 +6,29 @@ Dieser Teil von [#18](https://github.com/larszu/lz-loops/issues/18) ist nur für
 
 Das Format folgt der Aufteilung von LZ Scopes in `payload` und `signature`. Die Signatur gilt für den unveränderten UTF-8-Text von `payload`. Dieser enthält Produkt, stabilen Kanal, Version, tatsächliches Veröffentlichungsdatum, Versionshinweise und sechs vollständige Pakete. Jedes Paket hat Betriebssystem, Architektur, Format, Dateinamen, Bytezahl und SHA-256. Unterstützt sind DMG und ZIP für macOS arm64 und x64, das NSIS-Setup für Windows x64 und das AppImage für Linux x64. Blockmaps und YAML-Dateien dienen der bestehenden Bauprüfung. Der neue Prüfer lädt keine Teilupdates.
 
-Der isolierte Signierschritt benötigt die fertigen Pakete, die vorhandenen YAML-Dateien und Blockmaps gemeinsam in einem lokalen Ordner. Er prüft die bisherigen Metadaten über `verifyPlatform` und berechnet die Prüfsummen direkt über die Paketdateien. Ein **synthetisches** Beispiel für die Metadaten in `release.json` ist
+## Paketdatum und Prüfsummen abgleichen
 
-```json
-{"version":"1.0.0","date":"2027-01-15","packagedDate":"2027-01-15","notes":"Interner Test"}
+Auf jedem nativen Baurechner nach der Paketprüfung ein Bauprotokoll erzeugen. Das Ausgabeverzeichnis muss genau eine Architektur mit der entpackten App und den fertigen Installationsdateien enthalten. Der letzte Parameter bezeichnet den tatsächlich gebauten Git-Commit. Beispiel für Linux mit Bash außerhalb von GitHub Actions
+
+```sh
+node scripts/update-record.mjs release linux-x64 "$(git rev-parse HEAD)" > linux-x64.json
 ```
 
-Der vertrauenswürdige Bauprozess muss `packagedDate` aus dem eingebetteten Lizenzdatum aller Pakete ermitteln und `date` aus der freigegebenen Veröffentlichung. Das Skript vergleicht die gelieferten Daten. Es extrahiert sie selbst nicht aus den Installern. Bei einem abweichenden Datum muss der Bau vor der Freigabe korrigiert werden.
+Diesen Schritt für `linux-x64`, `win32-x64`, `darwin-arm64` und `darwin-x64` mit dem jeweiligen Zielnamen ausführen. Die JSON-Dateien in UTF-8 ohne BOM speichern. Das Werkzeug liest Version und Lizenzdatum aus der entpackten `app.asar`, vergleicht das Lizenzmodul byteweise mit der MCP-Kopie und berechnet Größe und SHA-256 der fertigen Installationsdateien. Es nimmt nur die bisherige öffentliche Lizenzkonfiguration an. Die interne Paid-Preview bleibt ausgeschlossen.
+
+Der Signierschritt erwartet alle vier Protokolle mit dem jeweiligen Zielnamen und der Endung `.json` zusammen mit den sechs Paketen, den vorhandenen YAML-Dateien und Blockmaps in einem vertrauenswürdigen lokalen Ordner. Er berechnet die Prüfsummen erneut und vergleicht Version, Commit und Lizenzdatum aller vier Bauten mit der Freigabe. Ein manuell eingetragenes `packagedDate` reicht nicht mehr. Synthetisches Beispiel für `release.json`
+
+```json
+{"version":"1.0.0","date":"2027-01-15","commit":"0123456789abcdef0123456789abcdef01234567","notes":"Interner Test"}
+```
 
 ```sh
 node scripts/update-manifest.mjs pakete release.json /pfad/zum/update-public.pem lz-loops-update.json < /privater/pfad/update-private.pem
 ```
+
+Die Protokolle sind keine signierten Herkunftsnachweise. Die Baurechner und die Übertragung zum Signierer müssen vertrauenswürdig sein. Das Werkzeug entpackt die finalen Installer nicht erneut. Die Freigabe muss das tatsächliche Veröffentlichungsdatum festlegen und bei einer Verschiebung einen Neubau veranlassen.
+
+Die Pull-Request-CI übergibt die vier Protokolle als Job-Ausgaben an `update-rehearsal`. Der Test verwendet das im Quellstand hinterlegte Datum, signiert den vollständigen Paketsatz mit einem flüchtigen Testschlüssel und prüft die Auswahl aller sechs Pakete am letzten abgedeckten Tag. Er lädt keine Installer hoch und veröffentlicht kein Manifest. Der öffentliche Release-Workflow bleibt unverändert.
 
 Nur für isolierte Testbauten verwenden. Der private Ed25519-Schlüssel kommt über die Standardeingabe. Schlüssel außerhalb von Repository, App, Buildausgaben und Protokollen halten. Einen eigenen Update-Schlüssel getrennt von der Lizenzprüfung verwenden. Der Signierer prüft das Ergebnis gegen den separat bereitgestellten öffentlichen Schlüssel und überschreibt keine vorhandene Manifestdatei.
 

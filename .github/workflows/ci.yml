@@ -21,6 +21,11 @@ jobs:
         run: node scripts/check-h264-export.mjs vendor/ffmpeg/linux-x64/ffmpeg "$(command -v ffmpeg)" "$(command -v ffprobe)"
   packaged-export:
     name: Packaged H.264 / ${{ matrix.target }}
+    outputs:
+      linux_x64: ${{ steps.record.outputs.linux_x64 }}
+      win32_x64: ${{ steps.record.outputs.win32_x64 }}
+      darwin_arm64: ${{ steps.record.outputs.darwin_arm64 }}
+      darwin_x64: ${{ steps.record.outputs.darwin_x64 }}
     strategy:
       fail-fast: false
       matrix:
@@ -92,6 +97,24 @@ jobs:
         run: node scripts/verify-release.mjs --platform release ${{ matrix.platform }}
       - name: Real H.264, audio and codec exports from packed app.asar and Resources FFmpeg
         run: node scripts/check-h264-package.mjs release
+      - name: Read packaged license date and hash native installers
+        if: github.event_name == 'pull_request'
+        id: record
+        run: node scripts/update-record.mjs release ${{ matrix.target }} ${{ github.sha }}
+  update-rehearsal:
+    if: github.event_name == 'pull_request'
+    needs: packaged-export
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24 }
+      - name: Sign all six package hashes with an ephemeral test key and check update selection
+        env:
+          BUILD_RECORDS: ${{ toJSON(needs.packaged-export.outputs) }}
+        run: node scripts/check-update-records.mjs
   paid-preview:
     # Only a pull-request test, no release, no upload, no signing/commerce secrets.
     if: github.event_name == 'pull_request'
