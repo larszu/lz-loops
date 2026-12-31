@@ -62,6 +62,24 @@ In der Kopfzeile:
 
 **Lyrics** öffnet den Editor für Liedtexte in einem zweiten Fenster. Oben stehen Speichern, Live, Exportieren und die Projektverwaltung, links die Vorschau, rechts die Eigenschaften von Song, Projekt, Ebene und Clip, unten die Timeline mit Audio, Text- und Hintergrundspuren. **Audio laden**, **Audio-Timing** und **Text importieren** füllen die Timeline. **Live** gibt Texte während des Gottesdienstes oder der Veranstaltung aus, auch als Key und Fill.
 
+### Eine frühere Fassung wiederherstellen
+
+Wenn du ein Lyrics-Projekt unter demselben Namen erneut speicherst, bewahrt LZ Loops die letzte abweichende Fassung neben der Projektdatei auf. Das gilt auch für die automatischen Sicherungen. Ein Klick auf **Speichern** ohne Änderungen behält die vorhandene Vorgängerversion.
+
+1. Speichere offene Änderungen und wähle **Lyrics → Öffnen → Vorherige Fassungen**. Der Bereich erscheint, sobald es eine Vorgängerversion gibt.
+2. Wähle die Sicherung anhand von Dateiname und Sicherungszeit. Sie öffnet sich als Kopie mit einer eigenen Kennung. Prüfe Text, Zeiten und Medien.
+3. Klicke **Speichern**, um die Kopie als neues Projekt abzulegen. Die bisherige Projektdatei bleibt erhalten.
+
+Pro Datei gibt es eine Vorgängerversion mit der Endung `.lyricstudio.json.lz-prev`. Sie verweist auf dieselben lokalen Medien. Für den Wechsel auf einen anderen Rechner kannst du ein Projektpaket anlegen. Änderungen seit der letzten erfolgreichen Sicherung können bei einem Absturz verloren gehen.
+
+### Ein Lyrics-Projekt mitnehmen
+
+1. Lade das Projekt und warte, bis das Audio vollständig geladen ist. Öffne **Lyrics → Öffnen → Projektpaket** und klicke **Paket speichern**. Wähle einen Zielordner. Die App legt darin einen neuen Ordner an.
+2. Kopiere den vollständigen neuen Ordner auf den Zielrechner. Er enthält das Projekt mit eingebetteten Bildern und Schriften, gegebenenfalls das lokale Audio, Hinweise zu Nutzungsrechten und Prüfsummen. Installiere benötigte Systemschriften auch auf dem Zielrechner. Gib nur Inhalte weiter, für die du die passenden Rechte hast.
+3. Wähle **Paket öffnen** und den Ordner, in dem `Paket.json` liegt. LZ Loops prüft die Dateien und öffnet das Projekt als Kopie. Prüfe die Wiedergabe und speichere die Kopie unter einem neuen Namen.
+
+Der Bereich erscheint in Umgebungen mit Unterstützung für die lokale Ordnerauswahl. **Als Datei herunterladen** sichert weiterhin nur die Projektdatei. Bewahre dann auch den zugehörigen Medienordner auf. Ein Projektpaket enthält keine Softwarelizenz. Die Prüfsummen erkennen unvollständige Kopien. Öffne nur Pakete aus vertrauenswürdigen Quellen.
+
 ## Free und Pro
 
 ![Lizenzdialog](bilder/lizenz.png)

@@ -1,6 +1,15 @@
 // Lyrics – reine Funktionen ohne DOM: Timecode, Textquellen lesen, Aufteilen, Texterkennung zusammenfassen.
 // Läuft im Browser (lyrics.js) und im Server (electron/lyrics.cjs) und wird in tests/lyrics-core.test.mjs geprüft.
 
+// Dieselbe Prüfung vor dem Öffnen und vor dem Ersetzen einer Projektdatei.
+export function validProject(p) {
+  return p && [p.width, p.height].every(n => Number.isInteger(n) && n >= 16 && n <= 16384) &&
+    Number.isFinite(p.duration) && p.duration > 0 && Number.isFinite(p.fps) && p.fps > 0 &&
+    Array.isArray(p.layers) && p.layers.length && p.layers.every(l => l?.style && ['text', 'bg'].includes(l.type) &&
+      Array.isArray(l.clips) && l.clips.every(c => Number.isFinite(c?.start) && Number.isFinite(c.end))) &&
+    ['fonts', 'queue', 'markers', 'guides'].every(k => p[k] == null || Array.isArray(p[k]));
+}
+
 // ------------------------------------------------------------------ Timecode
 /** '24','25','29.97df','29.97','30','50','59.94','60' → nominal, echte Rate, Drop-Frame */
 export function fpsInfo(rate) {

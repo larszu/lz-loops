@@ -241,6 +241,51 @@ function zipFolder(folder, zipPath) {
   return zipPath;
 }
 
+// Immer im Zielordner schreiben. So bleibt der bisherige Stand bis zum Umbenennen
+// verfügbar und eine unterbrochene Datei kann nie als Projekt geöffnet werden.
+async function replaceFile(target, bytes, beforeRename) {
+  const temp = target + '.' + crypto.randomUUID() + '.tmp';
+  const handle = await fs.promises.open(temp, 'wx', 0o600);
+  try {
+    try {
+      await handle.writeFile(bytes);
+      await handle.sync();
+    } finally { await handle.close(); }
+    if (beforeRename) await beforeRename();
+    await fs.promises.rename(temp, target);
+  } catch (error) {
+    await fs.promises.rm(temp, { force: true });
+    throw error;
+  }
+}
+
+async function saveProject(target, project) {
+  const { validProject } = await core();
+  if (!validProject(project)) throw new UserError('Kein gültiges Projekt');
+  const next = JSON.stringify(project);
+  const old = await fs.promises.lstat(target).catch(e => {
+    if (e.code !== 'ENOENT') throw e;
+  });
+  let backup;
+  if (old) {
+    if (!old.isFile() || old.size > 512 * 1024 ** 2) throw new UserError('Projekt kann nicht ersetzt werden. Bitte unter neuem Namen speichern.');
+    const previous = await fs.promises.readFile(target, 'utf8');
+    if (previous === next) return;
+    let valid = false;
+    try { valid = validProject(JSON.parse(previous)); } catch { /* beschädigte Datei */ }
+    if (!valid) throw new UserError('Projektdatei beschädigt. Bitte unter neuem Namen speichern und die vorherige Fassung unter Öffnen prüfen.');
+    backup = () => replaceFile(target + '.lz-prev', previous);
+  }
+  await replaceFile(target, next, backup);
+  // Verzeichniseinträge nach den Umbenennungen sichern, soweit das Dateisystem es erlaubt.
+  if (process.platform !== 'win32') {
+    const dir = await fs.promises.open(path.dirname(target), 'r');
+    try { await dir.sync(); }
+    catch (e) { if (!['EINVAL', 'ENOTSUP'].includes(e.code)) throw e; }
+    finally { await dir.close(); }
+  }
+}
+
 // ------------------------------------------------------------------ Handler
 function createLyrics({ dataDir = process.env.LZ_LOOPS_LYRICS_DATA || defaultDataDir(), templatesDir = path.join(__dirname, '..', 'vorlagen'), ffmpeg = 'ffmpeg', getEncoders, h264FallbackPaths, reveal, licenseFile, licensePolicy } = {}) {
   let h264Selection;
@@ -253,6 +298,7 @@ function createLyrics({ dataDir = process.env.LZ_LOOPS_LYRICS_DATA || defaultDat
   const ensure = () => { for (const d of Object.values(DIRS)) fs.mkdirSync(d, { recursive: true }); };
   const jobs = new Map(), exports = new Map(), downloads = new Map();
 
+  let pendingSave = Promise.resolve();
   let recognizing = false;
   function startJob(fn) {
     const id = crypto.randomBytes(5).toString('hex');
@@ -508,10 +554,11 @@ function createLyrics({ dataDir = process.env.LZ_LOOPS_LYRICS_DATA || defaultDat
       if (start > end) { res.writeHead(416, { 'Content-Range': `bytes */${size}` }); return res.end(); }
       code = 206; headers['Content-Range'] = `bytes ${start}-${end}/${size}`;
     }
+    if (fp.endsWith('.lyricstudio.json.lz-prev')) headers['Content-Type'] = 'application/json; charset=utf-8';
     headers['Content-Length'] = end - start + 1;
     if (download) headers['Content-Disposition'] = `attachment; filename*=UTF-8''${encodeURIComponent(download)}`;
     res.writeHead(code, headers);
-    if (req.method === 'HEAD') return res.end();
+    if (req.method === 'HEAD' || !size) return res.end();
     fs.createReadStream(fp, { start, end }).pipe(res);
   }
 
@@ -558,15 +605,21 @@ function createLyrics({ dataDir = process.env.LZ_LOOPS_LYRICS_DATA || defaultDat
           for (const [base, kind] of [[DIRS.projects, 'projekt'], [templatesDir, 'vorlage']]) {
             if (!fs.existsSync(base)) continue;
             for (const f of fs.readdirSync(base).sort()) {
-              if (!f.endsWith('.json')) continue;
-              items.push({ kind, name: f.replace(/\.json$/, '').replace('.lyricstudio', ''), file: f, mtime: fs.statSync(path.join(base, f)).mtimeMs });
+              const backup = kind === 'projekt' && f.endsWith('.lyricstudio.json.lz-prev');
+              if (!backup && !f.endsWith('.json')) continue;
+              const st = fs.lstatSync(path.join(base, f), { throwIfNoEntry: false });
+              if (!st?.isFile()) continue;
+              const file = backup ? f.slice(0, -'.lz-prev'.length) : f;
+              items.push({ kind: backup ? 'sicherung' : kind, name: file.replace(/(\.lyricstudio)?\.json$/, ''), file, mtime: st.mtimeMs });
             }
           }
           return send(res, 200, { items, folder: DIRS.projects });
         }
         if (p === '/project') {
-          const fp = path.join(q('kind') === 'vorlage' ? templatesDir : DIRS.projects, path.basename(q('file')));
-          if (!fp.endsWith('.json') || !fs.statSync(fp, { throwIfNoEntry: false })?.isFile()) return send(res, 404, { error: 'Projekt nicht gefunden' });
+          const file = path.basename(q('file'));
+          const backup = q('kind') === 'sicherung';
+          const fp = path.join(q('kind') === 'vorlage' ? templatesDir : DIRS.projects, file + (backup ? '.lz-prev' : ''));
+          if (!file.endsWith(backup ? '.lyricstudio.json' : '.json') || !fs.lstatSync(fp, { throwIfNoEntry: false })?.isFile()) return send(res, 404, { error: 'Projekt nicht gefunden' });
           return sendFile(req, res, fp);
         }
         return send(res, 404, { error: 'unbekannt' });
@@ -616,12 +669,14 @@ function createLyrics({ dataDir = process.env.LZ_LOOPS_LYRICS_DATA || defaultDat
       if (p === '/yt_audio') { const d = await json(req); return send(res, 200, { job: startJob((job) => ytAudio(job, String(d.url))) }); }
       if (p === '/save') {
         const d = await json(req);
-        if (!d.project || !Array.isArray(d.project.layers)) throw new UserError('Kein Projekt');
+        if (!d?.project) throw new UserError('Kein Projekt');
         ensure();
         const raw = String(d.name || 'projekt');
         const fp = path.join(DIRS.projects, (raw.startsWith('_') ? '_' : '') + safe(raw, 'projekt') + '.lyricstudio.json');
-        fs.writeFileSync(fp + '.tmp', JSON.stringify(d.project), 'utf8');
-        fs.renameSync(fp + '.tmp', fp);
+        // Manuelles Speichern und Autosave dürfen sich beim Sichern nicht überholen.
+        const write = pendingSave.then(() => saveProject(fp, d.project));
+        pendingSave = write.catch(() => {});
+        await write;
         return send(res, 200, { path: fp, file: path.basename(fp) });
       }
       if (p === '/reveal') {
