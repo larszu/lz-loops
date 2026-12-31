@@ -50,11 +50,15 @@ In der Kopfzeile:
 - **Code kopieren** / **Code einfügen** tauscht ein Design als kurzen Loop-Code aus.
 - **A**, **☀**, **☾** stellt die Oberfläche automatisch, hell oder dunkel.
 
+**Design sichern** legt bis zu 50 Designs im lokalen Profil ab. Derselbe Name aktualisiert das vorhandene Design. Bei voller Liste entfernst du zuerst ein Design oder kopierst den Loop-Code. Sichere eigene Bild- und Videodateien separat. Der Code enthält diese Dateien nicht.
+
 ## Mehrere Displays und Projektoren
 
 ![Displays einrichten](bilder/displays.png)
 
 **Displays** teilt die Gesamtfläche auf mehrere Ausgänge auf. Ausschnitte verschiebst du in der linken Karte oder gibst sie in Prozent ein. Rechts passt du je Ausgang die vier Ecken, Drehung, Helligkeit und weiche Kanten für überlappende Beamer an. **Testbild** hilft beim Ausrichten, **Alle starten** öffnet alle Ausgänge, **Alles schwarz** schaltet sie dunkel.
+
+Nach einem Neustart bleiben alle Ausgänge geschlossen. Prüfe vor dem Start die Zielbildschirme. Wenn du zuerst **Alles schwarz** aktivierst, bleibt das Bild auch beim Öffnen dunkel, bis du den Haken entfernst. Trennt sich ein fest zugewiesener Bildschirm, schließt die Desktop-App dessen Ausgabefenster. Öffne **Displays** nach dem Anschließen erneut und starte den Ausgang von Hand.
 
 ## Lyrics
 

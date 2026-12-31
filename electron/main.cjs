@@ -1,10 +1,11 @@
 // LZ Loops – Desktop-App: startet den Server auf einem freien Port und zeigt das Studio.
 'use strict';
-const { app, BrowserWindow, shell, Menu, screen, dialog } = require('electron');
+const { app, session, BrowserWindow, shell, Menu, screen, dialog } = require('electron');
 const fs = require('node:fs');
 const path = require('node:path');
 const { createServer } = require('./server.cjs');
 const { listenStudio } = require('./studio-port.cjs');
+const { keepStudioOrigin } = require('./studio-origin.cjs');
 
 /** Mitgeliefertes ffmpeg (resources/ffmpeg), sonst vendor/ffmpeg/<plattform>-<arch>, sonst PATH. */
 function ffmpegPath() {
@@ -22,6 +23,19 @@ if (!app.requestSingleInstanceLock()) app.quit();
 let win = null;
 let base = '';
 let updatesEnabled = false;
+
+// The OS may move a window to the operator's screen when a display disappears.
+// Never recreate a live output merely because a display is reconnected.
+function watchDisplay(output, url) {
+  const id = new URL(url).searchParams.get('display');
+  if (!id) return;
+  const removed = (_, display) => {
+    if (String(display.id) === id && !output.isDestroyed()) output.close();
+  };
+  screen.on('display-removed', removed);
+  output.once('closed', () => screen.off('display-removed', removed));
+  if (!screen.getAllDisplays().some(d => String(d.id) === id)) output.close();
+}
 
 function createWindow() {
   win = new BrowserWindow({
@@ -44,6 +58,7 @@ function createWindow() {
     if (url.startsWith(base + 'ausgabe.html?')) {
       const params = new URL(url).searchParams;
       const display = screen.getAllDisplays().find(d => String(d.id) === params.get('display'));
+      if (params.get('display') && !display) return { action:'deny' };
       const bounds = display ? display.bounds : {width:960, height:540};
       return { action:'allow', overrideBrowserWindowOptions:{
         ...bounds, frame:!display, backgroundColor:'#000000', autoHideMenuBar:true,
@@ -70,9 +85,12 @@ function createWindow() {
           autoHideMenuBar:true,backgroundColor:'#000000',webPreferences:{backgroundThrottling:false,contextIsolation:true,sandbox:true}
         }};
       });
-      child.webContents.on('did-create-window',out=>{
+      child.webContents.on('did-create-window',(out, {url:target})=>{
         out.webContents.on('before-input-event',(_,input)=>{if(input.key==='Escape'&&!out.isDestroyed())out.close();});
-        child.once('closed',()=>{if(!out.isDestroyed())out.close();});
+        const close = () => { if (!out.isDestroyed()) out.close(); };
+        child.once('closed', close);
+        out.once('closed', () => child.off('closed', close));
+        watchDisplay(out, target);
       });
       child.webContents.setBackgroundThrottling(false);
     }
@@ -80,7 +98,11 @@ function createWindow() {
     child.webContents.on('before-input-event', (event, input) => {
       if (input.key === 'Escape' && input.type === 'keyDown') { event.preventDefault(); child.close(); }
     });
-    win.once('closed', () => { if (!child.isDestroyed()) child.close(); });
+    const owner = win;
+    const close = () => { if (!child.isDestroyed()) child.close(); };
+    owner.once('closed', close);
+    child.once('closed', () => owner.off('closed', close));
+    watchDisplay(child, url);
   });
   win.loadURL(base);
   win.on('closed', () => { win = null; });
@@ -116,8 +138,9 @@ app.whenReady().then(() => {
   }));
   const licenseFile = path.join(app.getPath('userData'), 'license.lzlizenz');
   const server = createServer({ displays, outDir, ffmpeg: ffmpegPath(), reveal, lyricsDir, licenseFile });
-  listenStudio(server, path.join(app.getPath('userData'), 'studio-port'), (url) => {
-    base = url;
+  listenStudio(server, path.join(app.getPath('userData'), 'studio-port'), (actual, preferred) => {
+    keepStudioOrigin(session.defaultSession, preferred, actual);
+    base = preferred;
     createWindow();
   });
   app.on('activate', () => { if (!win && base) createWindow(); });

@@ -17,8 +17,11 @@ function listenStudio(server, portFile, onReady) {
   server.once('listening', () => {
     server.off('error', retry);
     const actual = server.address().port;
-    try { fs.writeFileSync(portFile, String(actual)); } catch (err) { console.warn(err.message); }
-    onReady(`http://127.0.0.1:${actual}/`);
+    // Keep the original port on disk even if a different process currently owns it.
+    if (!port) {
+      try { fs.writeFileSync(portFile, String(actual)); } catch (err) { console.warn(err.message); }
+    }
+    onReady(`http://127.0.0.1:${actual}/`, `http://127.0.0.1:${port || actual}/`);
   });
   server.listen(port, '127.0.0.1');
 }

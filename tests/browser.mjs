@@ -2,6 +2,7 @@
 // Studio bedienen und einen kurzen Export über den Server schreiben.
 import { checkLayout } from './responsive.mjs';
 import { checkRecovery } from './lyrics-recovery.mjs';
+import { checkStudioStorage } from './studio-storage.mjs';
 import { chromium } from 'playwright';
 import { spawn, execFileSync } from 'node:child_process';
 import { generateKeyPairSync, sign } from 'node:crypto';
@@ -64,6 +65,7 @@ try {
   const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
   await checkLayout(browser, `http://127.0.0.1:${PORT}/`);
   await checkRecovery(browser, `http://127.0.0.1:${PORT}/`);
+  await checkStudioStorage(browser, `http://127.0.0.1:${PORT}/`);
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));

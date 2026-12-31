@@ -21,17 +21,21 @@ let previewDirty = true;
 let server = null; // Antwort von /api/diag oder null
 
 // ---------- Darstellung (Auto/Hell/Dunkel) ----------
-function applyTheme(t) {
+function applyTheme(t, persist = true) {
   if (t === 'auto') document.documentElement.removeAttribute('data-theme');
   else document.documentElement.dataset.theme = t;
   document.querySelectorAll('[data-theme-set]').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.themeSet === t)));
-  localStorage.setItem('lz-loops-theme', t);
+  if (persist) {
+    try { localStorage.setItem('lz-loops-theme', t); }
+    catch { toast('Darstellung gilt nur für dieses Fenster.'); }
+  }
 }
 document.querySelectorAll('[data-theme-set]').forEach((b) => {
   b.setAttribute('role', 'radio');
   b.onclick = () => applyTheme(b.dataset.themeSet);
 });
-applyTheme(localStorage.getItem('lz-loops-theme') || 'auto');
+try { applyTheme(localStorage.getItem('lz-loops-theme') || 'auto', false); }
+catch { applyTheme('auto', false); }
 
 // ---------- Zustand ----------
 function load() {
@@ -42,10 +46,18 @@ function load() {
   return defaultState();
 }
 let saveTimer = 0;
+function saveDraft() {
+  clearTimeout(saveTimer);
+  saveTimer = 0;
+  try { localStorage.setItem(STORE, JSON.stringify(state)); }
+  catch { toast('Entwurf konnte nicht gespeichert werden. Bitte den Loop-Code kopieren.'); }
+}
+// Flush the last edit when the studio is closed or reloaded before the timer fires.
+window.addEventListener('pagehide', () => { if (saveTimer) saveDraft(); });
 function changed(rebuildThumbs = false) {
   previewDirty = true;
   clearTimeout(saveTimer);
-  saveTimer = setTimeout(() => localStorage.setItem(STORE, JSON.stringify(state)), 200);
+  saveTimer = setTimeout(saveDraft, 200);
   LIVE.postMessage({ state, playing, pausedPhase });
   syncUi();
   if (rebuildThumbs) queueThumbs();
@@ -385,11 +397,34 @@ function syncUi() {
 }
 
 // ---------- Eigene Designs ----------
-function designs() { try { return JSON.parse(localStorage.getItem(DESIGNS)) || []; } catch { return []; } }
+function designs() {
+  try {
+    const list = JSON.parse(localStorage.getItem(DESIGNS) ?? '[]');
+    if (Array.isArray(list) && list.every(d => typeof d?.name === 'string')) return list;
+  } catch { /* Leave unreadable records untouched. */ }
+  return null;
+}
+function saveDesigns(list) {
+  try { localStorage.setItem(DESIGNS, JSON.stringify(list)); }
+  catch {
+    toast('Designliste konnte nicht gespeichert werden. Bitte den Loop-Code kopieren.');
+    return false;
+  }
+  renderDesigns();
+  return true;
+}
+window.addEventListener('storage', event => {
+  if (event.key === DESIGNS || event.key === null) renderDesigns();
+});
 function renderDesigns() {
   const ul = $('#designs');
   ul.innerHTML = '';
   const list = designs();
+  $('#design-sichern').disabled = !list;
+  if (!list) {
+    ul.innerHTML = '<li class="meta">Die Designliste ist nicht lesbar. Die gespeicherten Daten bleiben erhalten.</li>';
+    return;
+  }
   if (!list.length) ul.innerHTML = '<li class="meta">Noch keine gesicherten Designs.</li>';
   list.forEach((d, i) => {
     const li = document.createElement('li');
@@ -402,24 +437,27 @@ function renderDesigns() {
       state = design; await restoreMedia(state); renderColors(); changed(true); toast(`„${d.name}“ geladen`); };
     weg.onclick = () => {
       const all = designs();
+      if (!all || JSON.stringify(all[i]) !== JSON.stringify(d)) return renderDesigns();
       const [removed] = all.splice(i, 1);
-      localStorage.setItem(DESIGNS, JSON.stringify(all));
-      renderDesigns();
+      if (!saveDesigns(all)) return;
       toast(`„${removed.name}“ entfernt`, 'Rückgängig', () => {
         const back = designs();
+        if (!back || back.some(item => item.name === removed.name)) return renderDesigns();
         back.splice(i, 0, removed);
-        localStorage.setItem(DESIGNS, JSON.stringify(back));
-        renderDesigns();
+        saveDesigns(back);
       });
     };
     ul.append(li);
   });
 }
 $('#design-sichern').onclick = () => {
-  const all = designs().filter((d) => d.name !== state.name);
+  const current = designs();
+  if (!current) return renderDesigns();
+  const all = current.filter(d => d.name !== state.name);
+  if (all.length >= 50 && all.length === current.length)
+    return toast('50 Designs gespeichert. Bitte zuerst ein Design entfernen oder den Loop-Code kopieren.');
   all.unshift(structuredClone(state));
-  localStorage.setItem(DESIGNS, JSON.stringify(all.slice(0, 50)));
-  renderDesigns();
+  if (!saveDesigns(all)) return;
   toast(`„${state.name}“ gesichert`);
 };
 
@@ -457,13 +495,13 @@ function proZugang(funktion, name) {
   return false;
 }
 $('#lyrics').onclick = () => {
-  localStorage.setItem(STORE, JSON.stringify(state));
+  saveDraft();
   if (!lyricsWindow || lyricsWindow.closed) lyricsWindow = window.open('lyrics.html', 'lz-loops-lyrics');
   lyricsWindow?.focus();
 };
 $('#ausgabe').onclick = () => {
   if (!allowedLook(state.look)) return oeffneLizenz('Dieser Look benötigt Pro. Wähle Strom oder Verlauf.');
-  localStorage.setItem(STORE, JSON.stringify(state));
+  saveDraft();
   window.open('ausgabe.html', 'lz-loops-ausgabe', 'popup,width=960,height=540');
 };
 LIVE.onmessage = (e) => { if (e.data?.hello) LIVE.postMessage({ state, playing, pausedPhase }); };
@@ -485,7 +523,11 @@ async function refreshServer() {
     hint.hidden = false;
     hint.textContent = 'ffmpeg wurde nicht gefunden. Installiere es (Mac: brew install ffmpeg) und starte den Server neu.';
   } else hint.hidden = true;
-  const chosen = JSON.parse(localStorage.getItem('lz-loops-codecs') || '["prores"]');
+  let chosen = ['prores'];
+  try {
+    const saved = JSON.parse(localStorage.getItem('lz-loops-codecs'));
+    if (Array.isArray(saved)) chosen = saved;
+  } catch { /* Start with the default if the stored preference is unreadable. */ }
   for (const [key, c] of Object.entries(server?.codecs || {})) {
     const l = document.createElement('label');
     const frei = Lizenz.codecErlaubt(key);
@@ -496,7 +538,8 @@ async function refreshServer() {
     if (c.hint) { const note = l.querySelector('small'); if (note) note.textContent = '– ' + c.hint; }
     if (c.external) { const note = document.createElement('small'); note.textContent = ' – lokal installiertes ffmpeg'; l.append(note); }
     l.querySelector('input').onchange = () => {
-      localStorage.setItem('lz-loops-codecs', JSON.stringify(selectedCodecs()));
+      try { localStorage.setItem('lz-loops-codecs', JSON.stringify(selectedCodecs())); }
+      catch { toast('Formatauswahl gilt nur für dieses Fenster.'); }
       updateExportInfo();
     };
     box.append(l);
@@ -656,7 +699,7 @@ function toast(msg, action, fn) {
     b.className = 'btn ghost';
     b.style.color = 'inherit';
     b.textContent = action;
-    b.onclick = () => { fn(); t.hidden = true; };
+    b.onclick = () => { t.hidden = true; fn(); };
     t.append(' ', b);
   }
   t.hidden = false;

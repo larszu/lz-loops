@@ -2,14 +2,16 @@ import { savedImage } from './create.js';
 import { sanitize } from './state.js';
 import { matrix } from './geometry.js';
 export function setupOutput(canvas) {
-  const id = new URLSearchParams(location.search).get('wall');
+  const params = new URLSearchParams(location.search);
+  const id = params.get('wall');
   if (!id) return { visible: () => true };
   const output = { visible: () => visible };
-  const wall = new BroadcastChannel('lz-wall');
+  const wall = new BroadcastChannel('lz-wall-' + params.get('session'));
   const box = document.querySelector('#plane'),
     crop = document.querySelector('#crop'),
     test = document.querySelector('#test');
-  let config = { list: JSON.parse(localStorage.getItem('lz-wall-v1') || '[]') },
+  // Stay black until the opening studio has supplied its current blackout state.
+  let config = { list: [], black:true },
     visible = false;
   const fade = (a, b, dir) =>
     'linear-gradient(to ' + dir + ',transparent 0%,black ' + a + '%,black ' + (100 - b) + '%,transparent 100%)';

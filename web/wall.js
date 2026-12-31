@@ -10,9 +10,27 @@ const make = () => ({
   monitor: '',
   brightness: 100,
 });
-const channel = new BroadcastChannel('lz-wall');
-let list = JSON.parse(localStorage.getItem(key) || 'null') || [make(), make()];
-if (!localStorage.getItem(key)) layout(2, 2).forEach((r, i) => Object.assign(list[i], r));
+const session = crypto.randomUUID();
+const channel = new BroadcastChannel('lz-wall-' + session);
+let storageError = false;
+function readWall() {
+  try {
+    const raw = localStorage.getItem(key);
+    if (raw !== null) {
+      const wall = JSON.parse(raw);
+      if (Array.isArray(wall) && wall.length && wall.every(v =>
+        typeof v?.id === 'string' && v.id && typeof v.monitor === 'string' &&
+        [v.x,v.y,v.w,v.h,v.rotation,v.brightness].every(Number.isFinite) && v.w > 0 && v.h > 0 &&
+        Array.isArray(v.blend) && v.blend.length === 4 && v.blend.every(Number.isFinite) &&
+        Array.isArray(v.corners) && v.corners.length === 4 &&
+        v.corners.every(p => Array.isArray(p) && p.length === 2 && p.every(Number.isFinite)) && convex(v.corners)
+      )) return wall;
+      storageError = true;
+    }
+  } catch { storageError = true; }
+  return layout(2, 2).map(rect => ({ ...make(), ...rect }));
+}
+const list = readWall();
 let selected = 0,
   displays = [],
   handles = new Map(),
@@ -25,7 +43,13 @@ export function setupWall(getState, canOpen) {
     monitor = $('#monitor');
   const thumb = $('#wall-preview');
   function publish() {
-    localStorage.setItem(key, JSON.stringify(list));
+    const note = $('#wall-storage');
+    if (storageError) note.textContent = 'Gespeicherte Display-Einstellungen sind nicht lesbar. Änderungen gelten nur für diese Sitzung. Die bisherigen Daten bleiben erhalten.';
+    else {
+      try { localStorage.setItem(key, JSON.stringify(list)); note.textContent = ''; }
+      catch { note.textContent = 'Display-Einstellungen konnten nicht gespeichert werden. Änderungen gelten nur für diese Sitzung.'; }
+    }
+    note.hidden = !note.textContent;
     channel.postMessage({ list, test: $('#test-grid').checked, black: $('#blackout').checked });
   }
   channel.onmessage = (e) => {
@@ -250,15 +274,19 @@ export function setupWall(getState, canOpen) {
     publish();
   };
   function start(v) {
-    localStorage.setItem('lz-loops-state', JSON.stringify(getState()));
+    try { localStorage.setItem('lz-loops-state', JSON.stringify(getState())); }
+    catch { $('#wall-note').textContent = 'Entwurf konnte nicht gespeichert werden. Bitte den Loop-Code kopieren.'; }
     const old = handles.get(v.id);
     if (old && !old.closed) {
       old.focus();
       return;
     }
-    const target = displays.some((d) => d.id === v.monitor) ? v.monitor : '';
+    if (v.monitor && !displays.some(d => d.id === v.monitor)) {
+      $('#wall-note').textContent = 'Ziel getrennt. Bitte Bildschirm oder verschiebbares Fenster wählen.';
+      return;
+    }
     const w = window.open(
-      'ausgabe.html?wall=' + v.id + '&display=' + target,
+      'ausgabe.html?' + new URLSearchParams({wall:v.id, display:v.monitor, session}),
       'wall-' + v.id,
       'popup,width=960,height=540',
     );
@@ -267,7 +295,9 @@ export function setupWall(getState, canOpen) {
   }
   $('#start-one').onclick = () => start(active());
   $('#start-all').onclick = () => list.forEach(start);
-  $('#stop-all').onclick = () => list.forEach(stop);
+  const stopAll = () => list.forEach(stop);
+  $('#stop-all').onclick = stopAll;
+  window.addEventListener('pagehide', stopAll);
   $('#wall-close').onclick = () => dlg.close();
   $('#wall-open').onclick = async () => {
     if (!canOpen()) return;
@@ -284,7 +314,7 @@ export function setupWall(getState, canOpen) {
     monitor.replaceChildren(new Option('Verschiebbares Fenster', ''));
     for (const d of displays) monitor.add(new Option(d.name, d.id));
     if (active().monitor && !displays.some((d) => d.id === active().monitor))
-      monitor.add(new Option('Getrennt · Fenster', active().monitor));
+      monitor.add(new Option('Getrennt · Ziel neu wählen', active().monitor));
     monitor.value = active().monitor;
     $('#wall-note').textContent = 'Doppelklick für Vollbild · Esc schließt den Ausgang. Änderungen wirken sofort.';
   };
