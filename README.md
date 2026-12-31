@@ -1,6 +1,8 @@
 # LZ Loops
 
-Nahtlose Motion-Loops für Gottesdienst, Bühne und LED-Wand im Browser gestalten und in Bildschirmgröße rendern, mit Lyrics-Editor und Live-Ausgabe.
+**Motion-Loops gestalten, Lyrics timen und beides live ausgeben.** In LZ Loops übernimmst du den animierten Hintergrund direkt aus dem Studio in die Lyrics-Timeline. Über den lokalen MCP-Server kann dein eigener Client Projekte vorbereiten.
+
+[Beispielprojekt mit drei Einsätzen](docs/start/README.md) · [MCP einrichten](docs/start/README.md#mcp) · [English guide](docs/start/en.md)
 
 [Produktseite](https://loops.zumpelars.de/) · [Downloads](https://loops.zumpelars.de/#download) · Derzeit kostenlos. Eine Pro-Version ist geplant.
 

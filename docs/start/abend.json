@@ -1,0 +1,14 @@
+{
+  "title": "Abendlicht",
+  "duration": 12,
+  "loop": {
+    "look": "schleier",
+    "colors": ["#101733", "#3262ad", "#36cabd", "#d9b8ff"],
+    "duration": 12
+  },
+  "cues": [
+    { "start": 0, "end": 4, "text": "Der Saal wird leise" },
+    { "start": 4, "end": 8, "text": "Die Bühne wird blau" },
+    { "start": 8, "end": 12, "text": "Der Abend beginnt" }
+  ]
+}
